@@ -328,3 +328,11 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [ ] Verify restoring this exact backup on a Windows PC, restart WPF, and check customer/product/sales/Khata data. Physical testing is not covered by CI.
 - [ ] Test Android backup export → USB/file transfer → Windows manual restore → app restart and verify Wholesale defaults/history/Khata.
 - [x] Owner authorized merge to main and Windows EXE + Android APK artifact generation on 2026-11-26. Main-branch CI artifact workflows will generate unsigned test builds; physical acceptance remains pending.
+
+
+## Owner-reported current issues — Windows WPF (2026-11-30)
+
+- [ ] **Windows WPF printing is not working:** Investigate the complete WPF print path (printer selection/settings, print preview/document generation, Windows print queue/driver interaction, and physical output). Reproduce on a Windows PC, add focused tests where practical, and fix without changing Android printing unless explicitly required. Confirm a bill can be previewed and printed successfully to the intended printer.
+- [ ] **Wholesale customer option is missing in the current app:** Re-check the Windows WPF New Sale/customer selection and customer-management UI against the Wholesale restoration requirements and implementation notes above. Restore the visible/selectable Wholesale option if it is absent; verify Wholesale rate selection/fallback, price floor, cart switching guard, discounts, payment/received/balance, Khata ledger and sale posting. Do not assume the earlier source checklist means the option is present in the user's installed build.
+- [ ] Validate these two issues against the latest Windows build and record the exact app version/build tested. Treat them as owner-reported blockers until reproduced, fixed and verified on Windows.
+- [ ] Keep Android unchanged unless a shared logic fix is necessary and explicitly validated. Accumulate these fixes with related project changes; no standalone artifact/build is authorized by this note.
