@@ -948,7 +948,7 @@ public partial class MainWindow : Window
                 CartLines.Clear();
                 _recalledSaleId = null;
                 _activeBillId = Guid.NewGuid().ToString("N");
-                SaleTypeBox.SelectedItem = "Walk-in";
+                SaleTypeBox.SelectedValue = "Walk-in";
                 ApplyCustomerTypeFilter();
                 CustomerBox.SelectedValue = 0;
                 PaymentModeBox.SelectedItem = "Cash";
