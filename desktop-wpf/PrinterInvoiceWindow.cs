@@ -55,7 +55,7 @@ internal static class WindowsReceiptPrintDocument
     private const double LineHeight=12d;
     internal static FlowDocument Create(string receiptText)
     {
-        var lines=(receiptText??string.Empty).Replace("\\r",string.Empty).Split('\\n');
+        var lines=(receiptText??string.Empty).Replace("\r",string.Empty).Split('\n');
         var width=ReceiptWidthMm*DipsPerInch/MillimetersPerInch;
         var height=Math.Max(160d,lines.Length*LineHeight+TopMarginMm*2*DipsPerInch/MillimetersPerInch);
         var doc=new FlowDocument{PageWidth=width,PageHeight=height,PagePadding=new Thickness(SideMarginMm*DipsPerInch/MillimetersPerInch,TopMarginMm*DipsPerInch/MillimetersPerInch,SideMarginMm*DipsPerInch/MillimetersPerInch,TopMarginMm*DipsPerInch/MillimetersPerInch),ColumnWidth=width,ColumnGap=0,IsColumnWidthFlexible=false,FontFamily=new FontFamily("Consolas"),FontSize=9};
