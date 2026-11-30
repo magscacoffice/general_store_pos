@@ -67,10 +67,11 @@ public partial class MainWindow : Window
             : Visibility.Collapsed;
         DataContext = this;
 
-        SaleTypeBox.Items.Add("Walk-in");
-        SaleTypeBox.Items.Add("Khata");
-        SaleTypeBox.Items.Add("Wholesale");
-        SaleTypeBox.SelectedItem = "Walk-in";
+        SaleTypeBox.DisplayMemberPath = nameof(SaleTypeOption.Label);
+        SaleTypeBox.SelectedValuePath = nameof(SaleTypeOption.Value);
+        foreach (var option in SaleTypeOptions)
+            SaleTypeBox.Items.Add(option);
+        SaleTypeBox.SelectedValue = "Walk-in";
 
         PaymentModeBox.Items.Add("Cash");
         PaymentModeBox.Items.Add("Credit");
@@ -660,7 +661,7 @@ public partial class MainWindow : Window
         foreach (var line in bill.Cart)
             CartLines.Add(new CartLine(line.Name, line.Barcode, line.SalePrice, line.Quantity,
                 line.PurchasePrice, line.StockUnit, int.MaxValue));
-        SaleTypeBox.SelectedItem = bill.SelectedSaleType;
+        SaleTypeBox.SelectedValue = bill.SelectedSaleType;
         ApplyCustomerTypeFilter();
         CustomerBox.SelectedValue = bill.SelectedCustomerId ?? 0;
         PaymentModeBox.SelectedItem = bill.CustomerPaymentMode;
@@ -691,7 +692,7 @@ public partial class MainWindow : Window
         _activeBillId = Guid.NewGuid().ToString("N");
         _recalledSaleId = null;
         CartLines.Clear();
-        SaleTypeBox.SelectedItem = "Walk-in";
+        SaleTypeBox.SelectedValue = "Walk-in";
         ApplyCustomerTypeFilter();
         CustomerBox.SelectedValue = 0;
         PaymentModeBox.SelectedItem = "Cash";
@@ -847,7 +848,7 @@ public partial class MainWindow : Window
             foreach (var item in items)
                 CartLines.Add(new CartLine(item.ProductName, item.Barcode, item.SalePrice, item.Quantity,
                     item.PurchasePrice, item.StockUnit, int.MaxValue));
-            SaleTypeBox.SelectedItem = selected.CustomerType;
+            SaleTypeBox.SelectedValue = selected.CustomerType;
             ApplyCustomerTypeFilter();
             CustomerBox.SelectedValue = selected.CustomerId ?? 0;
             PaymentModeBox.SelectedItem = selected.PaymentType == "Khata" ? "Credit" :
@@ -1019,6 +1020,13 @@ public partial class MainWindow : Window
         }
     }
 
+
+    internal static IReadOnlyList<SaleTypeOption> SaleTypeOptions { get; } =
+    [
+        new SaleTypeOption("Walk-in", "Walk-in / Retail"),
+        new SaleTypeOption("Khata", "Khata Customer"),
+        new SaleTypeOption("Wholesale", "Wholesale Customer")
+    ];
     private async Task<bool> PrintSavedSaleAsync(int saleId)
     {
         var history = new SalesHistoryService();
@@ -1029,30 +1037,12 @@ public partial class MainWindow : Window
         if (items.Count == 0)
             throw new InvalidOperationException($"Saved invoice #{saleId} has no printable items.");
 
-        var printerService = new PrinterSettingsService();
-        var preferences = await printerService.LoadAsync();
-        if (!string.IsNullOrWhiteSpace(preferences.PreferredPrinter))
-        {
-            var queues = await printerService.GetInstalledAsync();
-            var savedQueue = queues.FirstOrDefault(x =>
-                string.Equals(x.Name, preferences.PreferredPrinter, StringComparison.OrdinalIgnoreCase));
-            if (savedQueue?.IsAvailable == true)
-            {
-                // Only the posted sale ID and persisted sale_items are printed here.
-                var receiptText = EscPosReceiptBuilder.BuildText(savedSale, items, preferences);
-                await printerService.PrintRawAsync(
-                    savedQueue.Name, EscPosReceiptBuilder.BuildBytes(receiptText, preferences));
-                return true;
-            }
-        }
-
-        // First-use or unavailable queue: let the cashier select a printer for
-        // this already-saved invoice; do not send a draft receipt.
-        new PrinterInvoiceWindow(savedSale, items, printImmediately: false)
+        // Default Save & Print now uses the Windows printer driver/dialog instead
+        // of silently sending RAW ESC/POS data to a driver-only printer queue.
+        new PrinterInvoiceWindow(savedSale, items, printImmediately: true)
             { Owner = this }.ShowDialog();
         return false;
     }
-
     private void Khata_Click(object sender, RoutedEventArgs e)
     {
         if (!EnsureAdminAccess()) return;
@@ -1327,4 +1317,10 @@ public sealed class CartLine : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+
+internal sealed record SaleTypeOption(string Value, string Label)
+{
+    public override string ToString() => Value;
 }
