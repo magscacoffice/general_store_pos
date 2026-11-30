@@ -336,3 +336,16 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [ ] **Wholesale customer option is missing in the current app:** Re-check the Windows WPF New Sale/customer selection and customer-management UI against the Wholesale restoration requirements and implementation notes above. Restore the visible/selectable Wholesale option if it is absent; verify Wholesale rate selection/fallback, price floor, cart switching guard, discounts, payment/received/balance, Khata ledger and sale posting. Do not assume the earlier source checklist means the option is present in the user's installed build.
 - [ ] Validate these two issues against the latest Windows build and record the exact app version/build tested. Treat them as owner-reported blockers until reproduced, fixed and verified on Windows.
 - [ ] Keep Android unchanged unless a shared logic fix is necessary and explicitly validated. Accumulate these fixes with related project changes; no standalone artifact/build is authorized by this note.
+
+
+## Fix implementation — WPF printing + Wholesale visibility (2026-11-30)
+
+- [x] **Windows-driver print path added:** The main WPF invoice-print action, F9/Ctrl+P and Save & Print now use the standard Windows PrintDialog/driver path instead of silently sending a RAW ESC/POS job. Receipt text is rendered as an 80mm WPF FlowDocument with a dynamic receipt height, aligned store header/net total and monospace bill rows.
+- [x] **RAW ESC/POS retained as an explicit alternative:** The separate “Raw ESC/POS Receipt” action remains available for thermal printers that support direct ESC/POS commands; it is no longer the default Save & Print path.
+- [x] **Test Print changed to driver printing:** The printer test button now opens the Windows driver print path, so it can distinguish a Windows driver/queue issue from the optional RAW thermal path.
+- [x] **Wholesale option made more visible:** The New Sale customer-type selector now displays “Wholesale Customer” while preserving the backend value Wholesale. Walk-in and Khata are also displayed with clearer customer-facing labels. The customer-add dialog uses the same visible label/value mapping, so saved type and sale-posting values remain unchanged.
+- [x] **Regression tests added:** Test the visible Wholesale label/internal value mapping and the generated WPF receipt document's 80mm width, height/content and centered header/net total.
+- [x] Added an artifact-free validation workflow .github/workflows/validate-wpf-print-wholesale.yml for this fix branch; it runs restore, Release build and WPF tests only. It does not publish ZIP/installer/APK artifacts.
+- [ ] GitHub Actions Release build/test result for this branch is pending confirmation. No local .NET SDK is available in this session, so compilation/tests have not been run locally.
+- [ ] Physical Windows PC test is still required: verify Windows PrintDialog, selected/default queue, custom roll size, full bill output, header/net-total alignment, paper feed/cut and both driver and RAW modes on the actual printer. Verify Wholesale Customer appears on the installed app, filters the matching accounts and applies wholesale rate/fallback/cost floor correctly.
+- [ ] Do not merge or generate artifacts until validation and owner-side printer acceptance are complete.
