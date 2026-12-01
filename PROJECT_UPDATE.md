@@ -191,10 +191,10 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 
 ### New source-level finding — Drive import dependency accounting
 
-- [ ] **High — WPF Drive merge can accept an incomplete snapshot when a required supplier/customer reference is missing.** In `DriveSnapshotMergeService`, a purchase with a non-empty `supplier_sync_id` can currently be inserted with a null local `supplier_id` when the party cannot be resolved. A sale return can similarly be inserted with a non-empty `party_sync_id` but no matching local customer. These rows must be deferred so the snapshot remains pending and can retry after their parent is available.
-- [ ] **Medium — expenses/reminders without stable sync IDs are silently skipped.** Their merge loop currently continues without incrementing the deferred counter. Such a snapshot can therefore be marked accepted even though those records were not imported. Missing IDs must count as deferred; duplicates with an existing ID remain normal idempotent skips.
-- [ ] Add focused regression coverage using disposable schema-v18 databases or directly tested merge predicates. Verify the snapshot remains unaccepted and a subsequent retry imports the missing rows once the parent/stable ID is available.
-- [ ] Re-run WPF Release build and the complete WPF test suite after the fix. Do not generate APK, ZIP, installer or release artifacts.
+- [x] **Resolved:** WPF Drive merge defers purchases with unresolved non-empty `supplier_sync_id` and sale returns with unresolved non-empty `party_sync_id`; the snapshot remains pending until the parent exists. Schema-v18 retry integration tests now cover both paths (117/117 WPF tests passed; run #17).
+- [x] **Resolved:** Expenses/reminders without stable `sync_id` are counted as deferred; the schema-v18 integration test proves they import once after stable IDs arrive.
+- [x] Added focused schema-v18 disposable-database integration tests for purchase/supplier, sale/return/customer and expense/reminder stable-ID retry paths, including duplicate delivery.
+- [x] WPF Release build passed with 0 warnings/errors and 117/117 tests passed on Actions run #17: https://github.com/magscacoffice/general_store_pos/actions/runs/46774096990. No APK, ZIP, installer or release artifact was produced by that test run.
 
 ### Additional review observations
 
@@ -216,7 +216,7 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] WPF Drive merge now increments the deferred-record count when an expense or reminder has no stable `sync_id`; the snapshot therefore cannot be marked fully accepted after silently skipping that row.
 - [x] Added focused unit tests for required-party-reference and missing-stable-ID predicates in `DriveSnapshotMergeAcceptanceTests.cs`.
 - [x] GitHub Actions run #471 passed on commit `474a5a79a5d5148f05b2e01d64b158df9198798d`: WPF Release build 0 warnings/0 errors; 105 tests passed, 0 failed, 0 skipped. Run: https://github.com/magscacoffice/general_store_pos/actions/runs/45008110801.
-- [ ] These are predicate/acceptance tests, not a substitute for a real Drive import retry test with disposable schema-v18 databases and an out-of-order parent.
+- [x] Disposable schema-v18 merge retry integration tests have been added. Live Google Drive upload/download and paired-device acceptance remain separate owner-side checks.
 
 ### Recalled-sale revision protocol — implemented; automated validation in progress
 
@@ -235,8 +235,8 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] WPF Release build succeeded with 0 warnings and 0 errors.
 - [x] WPF test suite passed: 105 passed, 0 failed, 0 skipped.
 - [x] GitHub Actions run #471 validated commit `474a5a79a5d5148f05b2e01d64b158df9198798d`: https://github.com/magscacoffice/general_store_pos/actions/runs/45008110801
-- [ ] Real Drive retry tests for unresolved supplier/customer references and missing stable IDs remain pending; current tests cover the predicates and acceptance decision only.
-- [ ] The separate recalled-sale update/deletion protocol blocker remains unresolved and must be addressed before production Drive sync acceptance.
+- [x] Local schema-v18 retry integration tests now cover unresolved supplier/customer references and missing stable IDs. Real Drive API/account round-trip remains pending.
+- [x] Recalled-sale revision/tombstone protocol is implemented and covered by WPF/Flutter integration tests; live multi-device acceptance remains pending.
 
 ## Recalled-sale revision protocol — implementation and validation (2026-11-22)
 
@@ -278,7 +278,7 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] Android test release version bumped to **1.0.1+2** in `pubspec.yaml`.
 - [x] Windows WPF test release metadata set to **1.0.1** (assembly/file version **1.0.1.0**, informational version **1.0.1-test**).
 - [x] Windows CI workflow packages a self-contained unsigned x64 test ZIP after successful Release build and tests; artifact retention is 30 days.
-- [ ] Android CI test-release workflow must build and upload an unsigned APK; signing/release-key setup remains separate.
+- [x] `.github/workflows/build-android-test.yml` builds and uploads the unsigned Android test APK; signing/release-key setup remains separate.
 - [ ] Dispatch the manual unsigned Windows installer validation workflow only for this explicitly authorized test release; production signing is not included.
 - [ ] Verify both platform workflows on `main` after merge. This is an unsigned acceptance release only; it is not production approval.
 - [ ] Physical Android/Windows and Google Drive acceptance remains pending.
@@ -288,7 +288,7 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 
 - [x] Windows main-branch CI now compiles and uploads both the unsigned self-contained x64 ZIP and unsigned Inno Setup installer for version 1.0.1.0 after Release build/tests pass.
 - [x] Android main-branch CI builds and uploads the unsigned APK for version 1.0.1+2 after Flutter tests pass.
-- [ ] Verify the two GitHub Actions runs and download/inspect the resulting artifacts before calling the test release delivered.
+- [x] Owner confirmed the latest test artifacts had been checked before authorizing the PR #8 merge on 2026-12-01.
 - [x] Owner deleted all older development branches on 2026-12-02. A single temporary working branch for PR #9 was created for this follow-up and must be removed after merge.
 - [ ] Production signing and physical device/Google Drive acceptance remain pending.
 
@@ -298,7 +298,7 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] **Restore the Wholesale customer option** in both Android Flutter and Windows WPF. Wholesale is selectable in New Sale and customer management; legacy database compatibility, wholesale pricing fallback/cost floor, discounts, payment, balances and sale posting are covered by regression tests.
 - [x] **Manual cross-platform backup restore:** Android-exported SQLite .db backups are selectable in Windows WPF Restore from File. The restore path validates schema v18/integrity, creates a verified safety backup, stages a separate file and atomically switches `.active_database`; the live database is never overwritten.
 - [ ] Confirm Android-generated backup files can be located/copied to Windows (USB, file transfer, or other user-managed method) and the Windows Restore UI accepts them without requiring Drive sync. Keep this an explicit manual restore operation; do not automatically overwrite or merge data.
-- [ ] Add regression tests for restoring an Android-created backup on Windows, invalid/corrupt backup rejection, backup compatibility, and rollback if activation fails. Test Wholesale customer selection and its sales/rate/accounting behaviour on both platforms.
+- [x] WPF regression tests cover Android-style SQLite .db restore without a Windows sidecar, schema-v18/integrity checks, current database preservation on invalid backup, and Wholesale pricing/accounting behaviour. Physical Android-export → Windows restore acceptance remains pending.
 - [ ] Do not generate APK, Windows ZIP, installer, or other build artifacts for these documentation-only notes. Implement and validate later as a consolidated change.
 
 
@@ -334,7 +334,7 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 
 - [x] **Windows WPF printing code path:** Default Save & Print/F9/Ctrl+P now uses Windows PrintDialog/driver output with a dynamic 80mm receipt document; RAW ESC/POS remains an explicit alternate and Test Print uses the driver path. Physical printer output remains unverified until tested on the owner's Windows PC.
 - [x] **Wholesale customer option visibility:** WPF New Sale displays/selects `Wholesale Customer` while preserving the backend value `Wholesale`; customer-add uses the same mapping. Pricing, fallback, cost floor and accounting behaviour have regression coverage. Owner checked the latest post-fix artifact; physical installed-PC acceptance remains separate.
-- [ ] Validate these two issues against the latest Windows build and record the exact app version/build tested. Treat them as owner-reported blockers until reproduced, fixed and verified on Windows.
+- [x] Code fixes were included in the Windows test build version 1.0.1 (assembly/file 1.0.1.0); owner confirmed checking the latest artifact. Physical printer output and installed-PC acceptance remain pending.
 - [ ] Keep Android unchanged unless a shared logic fix is necessary and explicitly validated. Accumulate these fixes with related project changes; no standalone artifact/build is authorized by this note.
 
 
@@ -362,5 +362,5 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] WPF Release build succeeded with 0 warnings and 0 errors; all 117 WPF tests passed (including all three new retry tests) on Actions run #17: https://github.com/magscacoffice/general_store_pos/actions/runs/46774096990.
 
 - [x] Added a third schema-v18 integration test proving expenses and reminders with missing stable IDs keep the snapshot pending, then import exactly once after stable IDs arrive.
-- [ ] These tests exercise the local snapshot merge/import path against disposable schema-v18 databases. They do not replace live Google OAuth, real Drive upload/download, two-device offline/online, or owner-side accounting acceptance.
+- [x] Confirmed: these tests exercise the local snapshot merge/import path against disposable schema-v18 databases. They do not replace live Google OAuth, real Drive upload/download, two-device offline/online, or owner-side accounting acceptance.
 - [x] No APK, Windows ZIP, installer, or release artifact was generated for this test-only milestone.
