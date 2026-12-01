@@ -357,8 +357,8 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 ## Pending code completion — Drive dependency retry integration coverage (2026-12-02)
 
 - [x] Re-audited the current main source after the owner removed all previous branches. The current merge service already defers purchases when a referenced supplier is missing, defers sale returns when their customer or parent sale is missing, and counts expenses/reminders without stable sync IDs as deferred. The older source-review findings above are superseded by the later implementation entries.
-- [ ] Added schema-v18 integration tests that build a real disposable POS database, export a device snapshot, deliver a purchase before its supplier, verify the snapshot remains pending, add the supplier, retry, and assert the purchase is imported exactly once.
-- [ ] Added the matching out-of-order sale/customer/return test, including duplicate snapshot delivery and assertions that the sale and return are linked to the resolved customer.
-- [ ] Run the complete WPF Release build and test suite for this branch. Do not mark these new tests complete until Actions reports a successful run.
+- [x] Added schema-v18 integration tests that build a real disposable POS database, export a device snapshot, deliver a purchase before its supplier, verify the snapshot remains pending, add the supplier, retry, and assert the purchase is imported exactly once.
+- [x] Added the matching out-of-order sale/customer/return test, including duplicate snapshot delivery and assertions that the sale and return are linked to the resolved customer.
+- [x] WPF Release build succeeded with 0 warnings and 0 errors; all 116 WPF tests passed (including both new retry tests) on Actions run #9: https://github.com/magscacoffice/general_store_pos/actions/runs/46773527965.
 - [ ] These tests exercise the local snapshot merge/import path against disposable schema-v18 databases. They do not replace live Google OAuth, real Drive upload/download, two-device offline/online, or owner-side accounting acceptance.
-- [ ] No APK, Windows ZIP, installer, or release artifact is requested or generated for this test-only milestone.
+- [x] No APK, Windows ZIP, installer, or release artifact was generated for this test-only milestone.
