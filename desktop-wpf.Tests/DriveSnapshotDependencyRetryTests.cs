@@ -332,4 +332,108 @@ public sealed class DriveSnapshotDependencyRetryTests
         }
     }
 
+
+    private static ValidatedDriveSnapshot BuildSnapshot(
+        string deviceId, string expenseSyncId, string? reminderSyncId)
+    {
+        var data = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var name in new[]
+        {
+            "products", "parties", "sales", "sale_items", "purchases",
+            "khata_transactions", "expenses", "reminders", "sale_returns",
+            "sale_return_items", "tombstones"
+        })
+            data[name] = new List<object?>();
+
+        data["expenses"] = new List<object?>
+        {
+            new Dictionary<string, object?>
+            {
+                ["title"] = "Retry Expense",
+                ["amount"] = 12.5,
+                ["date"] = "2026-12-02 12:00:00",
+                ["sync_id"] = expenseSyncId
+            }
+        };
+        data["reminders"] = new List<object?>
+        {
+            new Dictionary<string, object?>
+            {
+                ["title"] = "Retry Reminder",
+                ["details"] = "Follow up",
+                ["date"] = "2026-12-02 12:30:00",
+                ["is_done"] = 0,
+                ["sync_id"] = reminderSyncId
+            }
+        };
+
+        var options = new JsonSerializerOptions
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            Converters = { new DartCompatibleDoubleConverter() }
+        };
+        var compactData = JsonSerializer.Serialize(data, options);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(compactData)))
+            .ToLowerInvariant();
+        var envelope = JsonSerializer.Serialize(new
+        {
+            schemaVersion = 2,
+            deviceId,
+            snapshotHash = hash,
+            data
+        }, options);
+        return DriveSnapshotEnvelopeValidator.ValidateDeviceEnvelope(envelope);
+    }
+
+    [Fact]
+    public async Task ExpensesAndRemindersWithoutStableIdsKeepSnapshotPendingUntilRetried()
+    {
+        var targetFixture = await CreateSchemaV18DatabaseAsync();
+        var directory = Path.Combine(Path.GetTempPath(),
+            "khan-baba-stable-id-retry-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var targetPath = Path.Combine(directory, "target.db");
+        File.Move(targetFixture, targetPath);
+
+        try
+        {
+            var deviceId = "android-missing-stable-id-device";
+            var merge = new DriveSnapshotMergeService();
+            var incomplete = BuildSnapshot(deviceId, "", null);
+            var firstAttempt = await merge.MergeAsync(incomplete, deviceId, targetPath,
+                autoResolveConflictsKeepWindows: true);
+            Assert.False(firstAttempt.SnapshotFullyAccepted);
+
+            var completed = BuildSnapshot(deviceId, "retry-expense-sync", "retry-reminder-sync");
+            var secondAttempt = await merge.MergeAsync(completed, deviceId, targetPath,
+                autoResolveConflictsKeepWindows: true);
+            Assert.True(secondAttempt.SnapshotFullyAccepted);
+
+            var duplicateAttempt = await merge.MergeAsync(completed, deviceId, targetPath,
+                autoResolveConflictsKeepWindows: true);
+            Assert.True(duplicateAttempt.SnapshotFullyAccepted);
+
+            await using var verify = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                { DataSource = targetPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            await verify.OpenAsync();
+            await using var query = verify.CreateCommand();
+            query.CommandText = """
+                SELECT
+                    (SELECT COUNT(*) FROM expenses WHERE sync_id='retry-expense-sync'),
+                    (SELECT COUNT(*) FROM reminders WHERE sync_id='retry-reminder-sync');
+                """;
+            await using var reader = await query.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal(1L, reader.GetInt64(0));
+            Assert.Equal(1L, reader.GetInt64(1));
+        }
+        finally
+        {
+            AccessService.ClearProcess(_access);
+            _access.Logout();
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
 }
