@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/wpf-printing-and-wholesale-ui
+      - codex/complete-pending-pos-code
     paths:
       - 'desktop-wpf/**'
       - 'desktop-wpf.Tests/**'
