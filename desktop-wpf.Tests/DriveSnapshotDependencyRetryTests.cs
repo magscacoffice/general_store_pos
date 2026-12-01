@@ -218,4 +218,118 @@ public sealed class DriveSnapshotDependencyRetryTests
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
     }
+
+    private static async Task SeedSourceSaleReturnAsync(string path)
+    {
+        await using var connection = new SqliteConnection(
+            new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        await using var customer = connection.CreateCommand();
+        customer.Transaction = (SqliteTransaction)transaction;
+        customer.CommandText = """
+            INSERT INTO parties(name,phone,type,customer_type,sync_id,balance)
+            VALUES('Retry Test Customer','03000000002','customer','Khata','retry-customer-sync',0);
+            SELECT last_insert_rowid();
+            """;
+        var customerId = Convert.ToInt64(await customer.ExecuteScalarAsync());
+
+        await using var sale = connection.CreateCommand();
+        sale.Transaction = (SqliteTransaction)transaction;
+        sale.CommandText = """
+            INSERT INTO sales
+                (total_amount,discount,final_amount,payment_type,customer_id,customer_type,
+                 received_amount,balance_due,sync_id,customer_sync_id,date)
+            VALUES(50,0,50,'Credit',$customer,'Khata',0,50,
+                   'retry-return-sale-sync','retry-customer-sync','2026-12-02 11:00:00');
+            SELECT last_insert_rowid();
+            """;
+        sale.Parameters.AddWithValue("$customer", customerId);
+        var saleId = Convert.ToInt64(await sale.ExecuteScalarAsync());
+
+        await using var returned = connection.CreateCommand();
+        returned.Transaction = (SqliteTransaction)transaction;
+        returned.CommandText = """
+            INSERT INTO sale_returns
+                (sale_id,customer_id,reason,refund_method,refund_amount,date,
+                 sync_id,sale_sync_id,party_sync_id)
+            VALUES($sale,$customer,'Damaged item','Cash',5,'2026-12-02 11:05:00',
+                   'retry-sale-return-sync','retry-return-sale-sync','retry-customer-sync');
+            """;
+        returned.Parameters.AddWithValue("$sale", saleId);
+        returned.Parameters.AddWithValue("$customer", customerId);
+        await returned.ExecuteNonQueryAsync();
+        await transaction.CommitAsync();
+    }
+
+    [Fact]
+    public async Task SaleReturnWaitsForMissingCustomerAndSaleThenImportsExactlyOnce()
+    {
+        var sourcePath = await CreateSchemaV18DatabaseAsync();
+        var targetFixture = await CreateSchemaV18DatabaseAsync();
+        var directory = Path.Combine(Path.GetTempPath(),
+            "khan-baba-return-retry-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var targetPath = Path.Combine(directory, "target.db");
+        File.Move(targetFixture, targetPath);
+
+        try
+        {
+            await SeedSourceSaleReturnAsync(sourcePath);
+            var exported = await new DriveSnapshotExportService().ExportAsync(sourcePath);
+            var snapshot = SnapshotWithoutSupplier(exported, "android-return-retry-device");
+            var merge = new DriveSnapshotMergeService();
+
+            var firstAttempt = await merge.MergeAsync(snapshot, snapshot.DeviceId, targetPath,
+                autoResolveConflictsKeepWindows: true);
+            Assert.False(firstAttempt.SnapshotFullyAccepted);
+
+            await using (var addCustomer = new SqliteConnection(
+                new SqliteConnectionStringBuilder { DataSource = targetPath, Pooling = false }.ToString()))
+            {
+                await addCustomer.OpenAsync();
+                await using var insert = addCustomer.CreateCommand();
+                insert.CommandText = """
+                    INSERT INTO parties(name,phone,type,customer_type,sync_id,balance)
+                    VALUES('Retry Test Customer','03000000002','customer','Khata','retry-customer-sync',0);
+                    """;
+                await insert.ExecuteNonQueryAsync();
+            }
+
+            var secondAttempt = await merge.MergeAsync(snapshot, snapshot.DeviceId, targetPath,
+                autoResolveConflictsKeepWindows: true);
+            Assert.True(secondAttempt.SnapshotFullyAccepted);
+
+            var duplicateAttempt = await merge.MergeAsync(snapshot, snapshot.DeviceId, targetPath,
+                autoResolveConflictsKeepWindows: true);
+            Assert.True(duplicateAttempt.SnapshotFullyAccepted);
+
+            await using var verify = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                { DataSource = targetPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            await verify.OpenAsync();
+            await using var query = verify.CreateCommand();
+            query.CommandText = """
+                SELECT
+                    (SELECT COUNT(*) FROM sales WHERE sync_id='retry-return-sale-sync'),
+                    (SELECT COUNT(*) FROM sale_returns WHERE sync_id='retry-sale-return-sync'),
+                    (SELECT COUNT(*) FROM sale_returns
+                     WHERE sync_id='retry-sale-return-sync' AND customer_id IS NOT NULL);
+                """;
+            await using var reader = await query.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal(1L, reader.GetInt64(0));
+            Assert.Equal(1L, reader.GetInt64(1));
+            Assert.Equal(1L, reader.GetInt64(2));
+        }
+        finally
+        {
+            AccessService.ClearProcess(_access);
+            _access.Logout();
+            if (File.Exists(sourcePath)) File.Delete(sourcePath);
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
 }
