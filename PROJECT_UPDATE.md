@@ -4,8 +4,8 @@
 > **Strict UI framework rule:** Use **WPF (Windows Presentation Foundation)** only. **Do not use WinUI 3, Windows App SDK, MAUI, a web wrapper, or Flutter Windows.**
 > **Windows platform retirement:** Flutter Windows runner and its GitHub build/release workflow are being removed. Android Flutter remains the supported Flutter client; all future Windows UI, hardware, sync, and release work belongs in `desktop-wpf/`.
 > **Repository:** https://github.com/magscacoffice/general_store_pos
-> **Branch status (2026-11-22):** WPF migration PR #5 has been merged into `main`. The latest follow-up changes are grouped on `feature/complete-project-pendings` and are not merged yet; keep `main` stable until Android/WPF validation and owner acceptance are complete.
-> **Current status (2026-11-22):** WPF migration is in `main`; the current follow-up branch now includes the cashier Save & Print/Save Only workflow, fixed 80mm receipt profile, per-user Gmail account UI, safe Khata archive, and Wholesale customer removal. WPF Release build passed with 0 warnings/0 errors and 93/93 tests on Actions run #45002502830; this was validation-only and uploaded no artifact. Android analyzer and full Flutter tests passed on both Windows and Ubuntu (Actions run #45003053357; 22/22 each). Real two-Gmail cross-device sync, SpeedX SP60D, BC-86AC, PDF/backup, display/DPI and final Flutter/WPF parity acceptance remain owner-side gates. Production updater install remains blocked until the owner provides a code-signing certificate/thumbprint. Current follow-up work stays on `feature/complete-project-pendings`; do not merge until validation and owner acceptance are complete.
+> **Branch status (2026-12-02):** PR #5 and the Windows printing/Wholesale PR #8 are merged into `main`. The owner removed all older development branches; only `main` remained before this follow-up task. A temporary `codex/complete-pending-pos-code` branch and draft PR #9 are being used for the current regression-test/documentation milestone and should be cleaned up after merge.
+> **Current status (2026-12-02):** Main contains the native WPF client, Android-to-Windows manual schema-v18 backup restore, restored Wholesale customer support, and the Windows PrintDialog/driver receipt path with RAW ESC/POS as an alternate. Main's post-PR #8 WPF Release/package workflow and Android no-artifact validation both passed. The current follow-up adds real schema-v18 retry integration tests for missing supplier/customer dependencies and missing expense/reminder stable IDs; WPF Release build and 117/117 tests passed on Actions run #17 (https://github.com/magscacoffice/general_store_pos/actions/runs/46774096990). Android source was not changed. Real Google OAuth/Drive two-device round-trip, physical SpeedX SP60D / Black Copper BC-86AC output, scanner hardware, PDF/backup on a store PC, display/DPI and full Flutter/WPF parity remain owner-side acceptance gates. Production updater installation remains blocked until the owner provides the production code-signing certificate and trusted publisher thumbprint.
 
 ## Immediate owner priority — Windows cashier-first operation (2026-11-16)
 
@@ -29,7 +29,7 @@ Owner wants Windows WPF to remain usable for daily billing while other Windows m
 - [x] Keep Android's Flutter implementation, Android validation workflow, and existing mobile user experience intact; Android analyzer and test validation passed after the test harness fix.
 - [x] Separate native Windows WPF application exists under `desktop-wpf/`; Release build and 93 WPF tests pass. Android Flutter and shared SQLite remain separate. Full target-PC acceptance and final cutover remain pending.
 - [ ] Preserve business behaviour: sale posting, stock movements, purchase posting, returns, discounts (including percentage discounts), received amounts, customer balances/Khata ledger, profit calculations, invoice totals, and all existing validation rules.
-- [x] Preserve Walk-in and Khata customer types. **Wholesale customer option is retired in both Android Flutter and Windows WPF**; legacy customer classifications are mapped to Khata while historical sales/ledger rows remain intact. Payment method remains separate and existing discount/percentage behavior is preserved.
+- [x] Preserve Walk-in / Retail and Khata customer types, and restore **Wholesale Customer** in both Android Flutter and Windows WPF. Legacy records and wholesalePrice columns remain compatible; wholesale rate fallback/cost-floor, discounts, payment methods and balances are covered by regression tests.
 - [x] No SQLite schema version, table/column names, IDs, database path, sync identifiers, tombstone semantics or backup format were changed by this follow-up.
 - [x] Windows remains local-first and uses the existing Windows-master Google Drive snapshot workflow. No Firebase/Firestore business-data sync was added to Windows.
 - [x] Ordinary sales, inventory, purchases, returns, printing, reports and local access remain local; network is used only for approved Drive sync and update checks.
@@ -289,14 +289,14 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] Windows main-branch CI now compiles and uploads both the unsigned self-contained x64 ZIP and unsigned Inno Setup installer for version 1.0.1.0 after Release build/tests pass.
 - [x] Android main-branch CI builds and uploads the unsigned APK for version 1.0.1+2 after Flutter tests pass.
 - [ ] Verify the two GitHub Actions runs and download/inspect the resulting artifacts before calling the test release delivered.
-- [ ] Old branch deletion remains pending; the available GitHub repository connection in this session does not expose a branch/ref deletion operation. Do not claim old branches were deleted.
+- [x] Owner deleted all older development branches on 2026-12-02. A single temporary working branch for PR #9 was created for this follow-up and must be removed after merge.
 - [ ] Production signing and physical device/Google Drive acceptance remain pending.
 
 
 ## Owner-requested follow-up — restore Wholesale customer option & cross-platform manual backup restore (2026-11-26)
 
-- [ ] **Restore the Wholesale customer option** that was previously removed from both Android Flutter and Windows WPF. Reinstate Wholesale as a selectable customer type in the sales/customer workflow, while retaining legacy database compatibility and ensuring it does not corrupt existing Walk-in/Khata behaviour. Review the prior Wholesale-specific rate behaviour and restore it only where intended; confirm discount, payment, customer balance and sale-posting logic remain correct.
-- [ ] **Manual cross-platform backup restore:** A database backup exported from Android must be selectable and manually restored/imported on Windows WPF. Support the existing backup format and schema-v18 compatibility checks; validate the selected backup before switching the active database, and create a verified safety backup of the current Windows database first. Use the existing staged/atomic restore flow (including integrity/hash/schema validation and rollback protection); never overwrite the currently open/live database directly.
+- [x] **Restore the Wholesale customer option** in both Android Flutter and Windows WPF. Wholesale is selectable in New Sale and customer management; legacy database compatibility, wholesale pricing fallback/cost floor, discounts, payment, balances and sale posting are covered by regression tests.
+- [x] **Manual cross-platform backup restore:** Android-exported SQLite .db backups are selectable in Windows WPF Restore from File. The restore path validates schema v18/integrity, creates a verified safety backup, stages a separate file and atomically switches `.active_database`; the live database is never overwritten.
 - [ ] Confirm Android-generated backup files can be located/copied to Windows (USB, file transfer, or other user-managed method) and the Windows Restore UI accepts them without requiring Drive sync. Keep this an explicit manual restore operation; do not automatically overwrite or merge data.
 - [ ] Add regression tests for restoring an Android-created backup on Windows, invalid/corrupt backup rejection, backup compatibility, and rollback if activation fails. Test Wholesale customer selection and its sales/rate/accounting behaviour on both platforms.
 - [ ] Do not generate APK, Windows ZIP, installer, or other build artifacts for these documentation-only notes. Implement and validate later as a consolidated change.
@@ -332,8 +332,8 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 
 ## Owner-reported current issues — Windows WPF (2026-11-30)
 
-- [ ] **Windows WPF printing is not working:** Investigate the complete WPF print path (printer selection/settings, print preview/document generation, Windows print queue/driver interaction, and physical output). Reproduce on a Windows PC, add focused tests where practical, and fix without changing Android printing unless explicitly required. Confirm a bill can be previewed and printed successfully to the intended printer.
-- [ ] **Wholesale customer option is missing in the current app:** Re-check the Windows WPF New Sale/customer selection and customer-management UI against the Wholesale restoration requirements and implementation notes above. Restore the visible/selectable Wholesale option if it is absent; verify Wholesale rate selection/fallback, price floor, cart switching guard, discounts, payment/received/balance, Khata ledger and sale posting. Do not assume the earlier source checklist means the option is present in the user's installed build.
+- [x] **Windows WPF printing code path:** Default Save & Print/F9/Ctrl+P now uses Windows PrintDialog/driver output with a dynamic 80mm receipt document; RAW ESC/POS remains an explicit alternate and Test Print uses the driver path. Physical printer output remains unverified until tested on the owner's Windows PC.
+- [x] **Wholesale customer option visibility:** WPF New Sale displays/selects `Wholesale Customer` while preserving the backend value `Wholesale`; customer-add uses the same mapping. Pricing, fallback, cost floor and accounting behaviour have regression coverage. Owner checked the latest post-fix artifact; physical installed-PC acceptance remains separate.
 - [ ] Validate these two issues against the latest Windows build and record the exact app version/build tested. Treat them as owner-reported blockers until reproduced, fixed and verified on Windows.
 - [ ] Keep Android unchanged unless a shared logic fix is necessary and explicitly validated. Accumulate these fixes with related project changes; no standalone artifact/build is authorized by this note.
 
@@ -351,7 +351,7 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 
 - [x] Android no-artifact validation workflow #389 (run ID 46389281604) also passed; no APK was generated.
 - [x] Draft PR #8 opened for review: https://github.com/magscacoffice/general_store_pos/pull/8. It remains unmerged per the owner-side acceptance rule.
-- [ ] Do not merge or generate artifacts until validation and owner-side printer acceptance are complete.
+- [x] Owner explicitly approved merging PR #8 after checking the latest artifact on 2026-12-01. This approval does not mean physical printer output has been verified; do not claim that hardware acceptance is complete.
 
 
 ## Pending code completion — Drive dependency retry integration coverage (2026-12-02)
