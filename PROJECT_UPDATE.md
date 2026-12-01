@@ -359,8 +359,8 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] Re-audited the current main source after the owner removed all previous branches. The current merge service already defers purchases when a referenced supplier is missing, defers sale returns when their customer or parent sale is missing, and counts expenses/reminders without stable sync IDs as deferred. The older source-review findings above are superseded by the later implementation entries.
 - [x] Added schema-v18 integration tests that build a real disposable POS database, export a device snapshot, deliver a purchase before its supplier, verify the snapshot remains pending, add the supplier, retry, and assert the purchase is imported exactly once.
 - [x] Added the matching out-of-order sale/customer/return test, including duplicate snapshot delivery and assertions that the sale and return are linked to the resolved customer.
-- [x] WPF Release build succeeded with 0 warnings and 0 errors; all 116 WPF tests passed (including both new retry tests) on Actions run #9: https://github.com/magscacoffice/general_store_pos/actions/runs/46773527965.
+- [x] WPF Release build succeeded with 0 warnings and 0 errors; all 117 WPF tests passed (including all three new retry tests) on Actions run #17: https://github.com/magscacoffice/general_store_pos/actions/runs/46774096990.
 
-- [ ] Added a third schema-v18 integration test proving expenses and reminders with missing stable IDs keep the snapshot pending, then import exactly once after stable IDs arrive; awaiting the latest Actions run.
+- [x] Added a third schema-v18 integration test proving expenses and reminders with missing stable IDs keep the snapshot pending, then import exactly once after stable IDs arrive.
 - [ ] These tests exercise the local snapshot merge/import path against disposable schema-v18 databases. They do not replace live Google OAuth, real Drive upload/download, two-device offline/online, or owner-side accounting acceptance.
 - [x] No APK, Windows ZIP, installer, or release artifact was generated for this test-only milestone.
