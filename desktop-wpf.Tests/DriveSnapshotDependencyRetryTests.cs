@@ -146,10 +146,12 @@ public sealed class DriveSnapshotDependencyRetryTests
     public async Task PurchaseWaitsForMissingSupplierThenImportsExactlyOnceOnRetry()
     {
         var sourcePath = await CreateSchemaV18DatabaseAsync();
-        var targetPath = await CreateSchemaV18DatabaseAsync();
+        var targetFixture = await CreateSchemaV18DatabaseAsync();
         var directory = Path.Combine(Path.GetTempPath(),
-            "khan-baba-drive-retry-backups-" + Guid.NewGuid().ToString("N"));
+            "khan-baba-drive-retry-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
+        var targetPath = Path.Combine(directory, "target.db");
+        File.Move(targetFixture, targetPath);
 
         try
         {
@@ -213,7 +215,6 @@ public sealed class DriveSnapshotDependencyRetryTests
             AccessService.ClearProcess(_access);
             _access.Logout();
             if (File.Exists(sourcePath)) File.Delete(sourcePath);
-            if (File.Exists(targetPath)) File.Delete(targetPath);
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
     }
