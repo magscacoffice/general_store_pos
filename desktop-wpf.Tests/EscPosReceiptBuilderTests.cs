@@ -1,4 +1,6 @@
 using System.Text;
+using System.Windows;
+using System.Windows.Documents;
 using System.Text.Json;
 using KhanBabaPos.Wpf.Services;
 using Xunit;
