@@ -21,7 +21,7 @@ public sealed class GoogleDriveAuthServiceTests
     }
 
     [Fact]
-    public void AuthorizationCodeExchangeUsesPKCEAndDoesNotSendAClientSecret()
+    public void AuthorizationCodeExchangeUsesPKCEAndIncludesClientSecret()
     {
         var form = GoogleDriveAuthService.CreateAuthorizationCodeTokenForm(
             "test-code", "test-code-verifier", "http://127.0.0.1:54321/", "test-client-secret");
@@ -35,7 +35,7 @@ public sealed class GoogleDriveAuthServiceTests
     }
 
     [Fact]
-    public void RefreshExchangeUsesInstalledAppClientWithoutAClientSecret()
+    public void RefreshExchangeUsesInstalledAppClientAndIncludesClientSecret()
     {
         var form = GoogleDriveAuthService.CreateRefreshTokenForm("test-refresh-token", "test-client-secret");
 
