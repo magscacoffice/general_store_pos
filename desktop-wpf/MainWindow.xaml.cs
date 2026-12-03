@@ -481,7 +481,16 @@ public partial class MainWindow : Window
             }
             await SearchProductsAsync(query);
             if (SuggestionsList.Items.Count > 0 && SuggestionsList.Items[0] is ProductLookup first)
-                AddProduct(first);
+            {
+                if (string.Equals(first.Barcode, query, StringComparison.OrdinalIgnoreCase))
+                    AddProduct(first);
+                else
+                {
+                    SuggestionsPopup.IsOpen = true;
+                    SuggestionsList.Focus();
+                    SearchStatusText.Text = "Exact barcode match nahi mila. List se sahi product select karein.";
+                }
+            }
             else
                 await PromptAddUnknownProductAsync(query);
         }
