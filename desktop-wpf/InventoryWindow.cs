@@ -143,7 +143,7 @@ public sealed class ProductEditorWindow : Window
     private readonly int? _existingId;
     public ProductMutation? Product { get; private set; }
 
-    public ProductEditorWindow(InventoryProduct? existing=null)
+    public ProductEditorWindow(InventoryProduct? existing=null, string? initialBarcode=null)
     {
         _existingId = existing?.Id;
         _legacyWholesalePrice = existing?.WholesalePrice ?? 0;
@@ -159,7 +159,7 @@ public sealed class ProductEditorWindow : Window
         AddField(panel,"Stock unit *",_unit);
         AddField(panel,"Purchase price",_purchase);
         AddField(panel,"Retail sale price *",_sale);
-        if(existing is null){_quantity.Text="0";_unit.Text="pcs";_purchase.Text="0";_sale.Text="0";}
+        if(existing is null){_barcode.Text=initialBarcode ?? string.Empty;_quantity.Text="0";_unit.Text="pcs";_purchase.Text="0";_sale.Text="0";}
         else {
             _name.Text=existing.Name;_barcode.Text=existing.Barcode;_quantity.Text=existing.Quantity.ToString(CultureInfo.InvariantCulture);
             _unit.Text=existing.StockUnit;_purchase.Text=existing.PurchasePrice.ToString(CultureInfo.InvariantCulture);
@@ -173,7 +173,14 @@ public sealed class ProductEditorWindow : Window
         _barcode.TextChanged += (_, _) => { _barcodeTimer.Stop(); _barcodeTimer.Start(); };
         _barcodeTimer.Tick += async (_, _) => { _barcodeTimer.Stop(); await CheckBarcodeAsync(); };
         Closed += (_, _) => _barcodeTimer.Stop();
-        Loaded += (_, _) => { if (_existingId is null) _barcode.Focus(); };
+        Loaded += async (_, _) =>
+        {
+            if (_existingId is null)
+            {
+                _barcode.Focus();
+                await CheckBarcodeAsync();
+            }
+        };
         Content=new ScrollViewer { Content=panel, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
     }
 

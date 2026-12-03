@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Xunit;
+using KhanBabaPos.Wpf;
 using KhanBabaPos.Wpf.Data;
 using KhanBabaPos.Wpf.Services;
 
@@ -131,12 +132,27 @@ public sealed class PosDatabaseSchemaVerifierTests
     [InlineData("Wholesale", 22d, 18d, 10d, 18d)]
     [InlineData("Wholesale", 22d, 0d, 10d, 22d)]
     [InlineData("Khata", 22d, 18d, 10d, 22d)]
-    [InlineData("Wholesale", 22d, 15d, 20d, 20d)]
+    [InlineData("Wholesale", 22d, 15d, 20d, 21d)]
+    [InlineData("Retail", 8d, 0d, 10d, 10.5d)]
+    [InlineData("Retail", 10.25d, 0d, 10d, 10.25d)]
     public void WpfSalePricingPolicyUsesWholesaleFallbackAndCostFloor(
         string customerType, double retailPrice, double wholesalePrice, double purchasePrice, double expected)
     {
         Assert.Equal(expected, SalePricingPolicy.DefaultPrice(
             customerType, retailPrice, wholesalePrice, purchasePrice), 2);
+    }
+
+    [Fact]
+    public void ManualCartRateCannotBeSetBelowPurchaseCostPlusFivePercent()
+    {
+        var line = new CartLine("Test item", "TEST-5PCT", 10d, 1, 20d, "pcs", 10);
+        Assert.Equal(21d, line.Price, 2);
+
+        line.Price = 12d;
+        Assert.Equal(21d, line.Price, 2);
+
+        line.Price = 25d;
+        Assert.Equal(25d, line.Price, 2);
     }
 
     [Fact]
