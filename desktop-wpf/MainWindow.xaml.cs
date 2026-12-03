@@ -1427,7 +1427,7 @@ public sealed class CartLine : INotifyPropertyChanged
         set
         {
             if (!double.IsFinite(value)) return;
-            _price = Math.Max(value, SalePricingPolicy.MinimumAllowedPrice(PurchasePrice));
+            _price = SalePricingPolicy.EnforcePurchaseCostFloor(value, PurchasePrice);
             OnPropertyChanged();
             OnPropertyChanged(nameof(LineTotal));
         }
@@ -1452,7 +1452,7 @@ public sealed class CartLine : INotifyPropertyChanged
     {
         Name = name;
         Barcode = barcode;
-        _price = Math.Max(price, SalePricingPolicy.MinimumAllowedPrice(purchasePrice));
+        _price = SalePricingPolicy.EnforcePurchaseCostFloor(price, purchasePrice);
         PurchasePrice = purchasePrice;
         StockUnit = stockUnit;
         AvailableStock = availableStock;
