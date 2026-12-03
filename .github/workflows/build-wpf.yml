@@ -33,8 +33,12 @@ jobs:
           dotnet test desktop-wpf.Tests/KhanBabaPos.Wpf.Tests.csproj --configuration Release
       - name: Publish unsigned self-contained Windows x64 test app
         shell: pwsh
+        env:
+          GOOGLE_WINDOWS_CLIENT_SECRET: ${{ secrets.GOOGLE_WINDOWS_CLIENT_SECRET }}
         run: |
           dotnet publish desktop-wpf/KhanBabaPos.Wpf.csproj -c Release -r win-x64 --self-contained true -o artifacts/publish/win-x64
+          if ([string]::IsNullOrWhiteSpace($env:GOOGLE_WINDOWS_CLIENT_SECRET)) { throw "GOOGLE_WINDOWS_CLIENT_SECRET repository secret is required to package the Windows Drive OAuth test build." }
+          Set-Content -LiteralPath "artifacts/publish/win-x64/GoogleOAuthClientSecret.txt" -Value $env:GOOGLE_WINDOWS_CLIENT_SECRET -NoNewline
           @'
           KHAN BABA POS — WINDOWS WPF TEST BUILD 1.0.1
           =============================================
