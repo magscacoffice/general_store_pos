@@ -11,8 +11,11 @@ public static class SalePricingPolicy
         var requestedPrice = customerType == "Wholesale" && wholesalePrice > 0
             ? wholesalePrice
             : retailPrice;
-        return Math.Max(requestedPrice, MinimumAllowedPrice(purchasePrice));
+        return EnforcePurchaseCostFloor(requestedPrice, purchasePrice);
     }
+
+    public static double EnforcePurchaseCostFloor(double enteredPrice, double purchasePrice) =>
+        enteredPrice < purchasePrice ? MinimumAllowedPrice(purchasePrice) : enteredPrice;
 
     public static double MinimumAllowedPrice(double purchasePrice) =>
         Math.Round(Math.Max(0d, purchasePrice) * 1.05d, 2, MidpointRounding.AwayFromZero);
