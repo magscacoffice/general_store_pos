@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     public ObservableCollection<PendingBillSnapshot> PendingBills { get; } = [];
 
     private readonly ProductLookupService _products = new();
+    private readonly InventoryService _inventory = new();
     private readonly CustomerLookupService _customers = new();
     private readonly SalePostingService _sales;
     private readonly AccessService _access;
@@ -321,13 +322,26 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (key == Key.F3 && modifiers == ModifierKeys.None)
+        {
+            _ = CyclePendingBillAsync(1);
+            e.Handled = true;
+            return;
+        }
+        if (key == Key.F3 && modifiers == ModifierKeys.Shift)
+        {
+            _ = CyclePendingBillAsync(-1);
+            e.Handled = true;
+            return;
+        }
+
         if (modifiers == ModifierKeys.None)
         {
             switch (key)
             {
                 case Key.F1:
                     MessageBox.Show(
-                        "CASHIER KEYBOARD SHORTCUTS\n\nF1  Keyboard help\nF2  Barcode scanner / product search\nF4  Customer selection\nF5  New bill\nF6  Discount\nF7  Cash received\nF8  Payment mode\nF9  Save & Print (final saved receipt)\nF10 Save Only (no print)\nF11 Increase selected item quantity\nF12 Decrease selected item quantity\nCtrl+Delete Remove selected item\nCtrl+Shift+Delete Clear current bill\nCtrl+P Save & Print\n\nDraft Preview is separate and does not post a sale.",
+                        "CASHIER KEYBOARD SHORTCUTS\n\nF1  Keyboard help\nF2  Barcode scanner / product search\nF3  Next pending bill (Shift+F3 previous)\nF4  Customer selection\nF5  New bill\nF6  Discount\nF7  Cash received\nF8  Payment mode\nF9  Save & Print (final saved receipt)\nF10 Save Only (no print)\nF11 Increase selected item quantity\nF12 Decrease selected item quantity\nCtrl+Delete Remove selected item\nCtrl+Shift+Delete Clear current bill\nCtrl+P Save & Print\n\nDraft Preview is separate and does not post a sale.",
                         "Khan Baba POS — Keyboard Shortcuts", MessageBoxButton.OK, MessageBoxImage.Information);
                     break;
                 case Key.F2:
@@ -468,8 +482,55 @@ public partial class MainWindow : Window
             await SearchProductsAsync(query);
             if (SuggestionsList.Items.Count > 0 && SuggestionsList.Items[0] is ProductLookup first)
                 AddProduct(first);
+            else
+                await PromptAddUnknownProductAsync(query);
         }
         catch (Exception ex) { SearchStatusText.Text = "Scan lookup failed: " + ex.Message; }
+    }
+
+    private async Task PromptAddUnknownProductAsync(string barcode)
+    {
+        if (string.IsNullOrWhiteSpace(barcode)) return;
+        if (_session.Role != AccessRole.Admin)
+        {
+            SearchStatusText.Text = $"Barcode {barcode} inventory mein nahi mila. Add karne ke liye Admin login zaroori hai.";
+            FocusScanner();
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            $"Barcode '{barcode}' inventory mein nahi mila. Kya aap isay inventory mein add karna chahte hain?",
+            "Unknown product", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes)
+        {
+            FocusScanner();
+            return;
+        }
+
+        var editor = new ProductEditorWindow(initialBarcode: barcode) { Owner = this };
+        if (editor.ShowDialog() != true || editor.Product is null)
+        {
+            FocusScanner();
+            return;
+        }
+
+        try
+        {
+            await _inventory.CreateAsync(editor.Product);
+            var created = await _products.FindExactBarcodeAsync(editor.Product.Barcode);
+            if (created is not null && created.Quantity > 0)
+                AddProduct(created);
+            else
+            {
+                SearchStatusText.Text = $"{editor.Product.Name} inventory mein add ho gaya. Sale se pehle stock quantity enter karein.";
+                FocusScanner();
+            }
+        }
+        catch (Exception ex)
+        {
+            SearchStatusText.Text = "Product add nahi ho saka: " + ex.Message;
+            FocusScanner();
+        }
     }
 
     private void SuggestionsList_SelectionChanged(object sender, SelectionChangedEventArgs e) { }
@@ -684,6 +745,29 @@ public partial class MainWindow : Window
         RestoreBill(selected);
     }
 
+    private async Task CyclePendingBillAsync(int direction)
+    {
+        if (_checkoutInProgress) return;
+        await PersistActiveBillAsync();
+        await RefreshPendingBillsAsync();
+        if (PendingBills.Count == 0)
+        {
+            SearchStatusText.Text = "Koi pending bill mojood nahi.";
+            FocusScanner();
+            return;
+        }
+
+        var currentIndex = -1;
+        for (var i = 0; i < PendingBills.Count; i++)
+            if (PendingBills[i].BillId == _activeBillId) { currentIndex = i; break; }
+        var nextIndex = currentIndex < 0
+            ? (direction > 0 ? 0 : PendingBills.Count - 1)
+            : (currentIndex + direction + PendingBills.Count) % PendingBills.Count;
+        PendingBillsBox.SelectedIndex = nextIndex;
+        if (PendingBillsBox.SelectedItem is PendingBillSnapshot selected && selected.BillId == _activeBillId)
+            SearchStatusText.Text = "Yahi active pending bill hai.";
+    }
+
     private async Task CreateNewBillAsync()
     {
         if (_checkoutInProgress) return;
@@ -707,6 +791,58 @@ public partial class MainWindow : Window
     }
 
     private async void NewSale_Click(object sender, RoutedEventArgs e) => await CreateNewBillAsync();
+
+    private void CartGrid_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (CartLines.Count == 0 || CartGrid.SelectedItem is not CartLine selected) return;
+
+        if (e.Key is Key.Left or Key.Right)
+        {
+            if (Keyboard.FocusedElement is TextBox) return; // Keep caret navigation while editing a value.
+            var editableColumns = CartGrid.Columns
+                .Where(c => c.Header?.ToString() is "Qty (F11/F12)" or "Rate")
+                .OrderBy(c => c.DisplayIndex).ToList();
+            if (editableColumns.Count == 0) return;
+            var current = editableColumns.FindIndex(c => c == CartGrid.CurrentCell.Column);
+            var targetIndex = current < 0
+                ? (e.Key == Key.Right ? editableColumns.Count - 1 : 0)
+                : (current + (e.Key == Key.Right ? 1 : -1) + editableColumns.Count) % editableColumns.Count;
+            CartGrid.CurrentCell = new DataGridCellInfo(selected, editableColumns[targetIndex]);
+            CartGrid.BeginEdit();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is Key.Up or Key.Down)
+        {
+            if (Keyboard.FocusedElement is TextBox)
+                CartGrid.CommitEdit(DataGridEditingUnit.Row, true);
+            var index = CartLines.IndexOf(selected);
+            var next = Math.Clamp(index + (e.Key == Key.Down ? 1 : -1), 0, CartLines.Count - 1);
+            CartGrid.SelectedItem = CartLines[next];
+            CartGrid.CurrentCell = new DataGridCellInfo(CartLines[next], CartGrid.Columns.First(c => c.Header?.ToString() == "Qty (F11/F12)"));
+            CartGrid.ScrollIntoView(CartLines[next]);
+            e.Handled = true;
+        }
+    }
+
+    private void CartGrid_PreparingCellForEdit(object sender, DataGridPreparingCellForEditEventArgs e)
+    {
+        if (e.Column.Header?.ToString() == "Rate" && e.EditingElement is TextBox rateBox)
+        {
+            rateBox.Clear();
+            rateBox.Focus();
+            rateBox.CaretIndex = 0;
+        }
+    }
+
+    private void CartGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
+    {
+        if (e.EditAction != DataGridEditAction.Commit || e.Column.Header?.ToString() != "Rate" ||
+            e.Row.Item is not CartLine line || e.EditingElement is not TextBox rateBox) return;
+        if (string.IsNullOrWhiteSpace(rateBox.Text))
+            rateBox.Text = SalePricingPolicy.MinimumAllowedPrice(line.PurchasePrice).ToString("0.00", CultureInfo.InvariantCulture);
+    }
 
     private void RemoveSelected_Click(object sender, RoutedEventArgs e)
     {
@@ -1282,7 +1418,7 @@ public sealed class CartLine : INotifyPropertyChanged
         set
         {
             if (!double.IsFinite(value)) return;
-            _price = Math.Max(value, PurchasePrice);
+            _price = Math.Max(value, SalePricingPolicy.MinimumAllowedPrice(PurchasePrice));
             OnPropertyChanged();
             OnPropertyChanged(nameof(LineTotal));
         }
@@ -1307,7 +1443,7 @@ public sealed class CartLine : INotifyPropertyChanged
     {
         Name = name;
         Barcode = barcode;
-        _price = Math.Max(price, purchasePrice);
+        _price = Math.Max(price, SalePricingPolicy.MinimumAllowedPrice(purchasePrice));
         PurchasePrice = purchasePrice;
         StockUnit = stockUnit;
         AvailableStock = availableStock;
