@@ -850,7 +850,10 @@ public partial class MainWindow : Window
         if (e.EditAction != DataGridEditAction.Commit || e.Column.Header?.ToString() != "Rate" ||
             e.Row.Item is not CartLine line || e.EditingElement is not TextBox rateBox) return;
         if (string.IsNullOrWhiteSpace(rateBox.Text))
+        {
             rateBox.Text = SalePricingPolicy.MinimumAllowedPrice(line.PurchasePrice).ToString("0.00", CultureInfo.InvariantCulture);
+            rateBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
     }
 
     private void RemoveSelected_Click(object sender, RoutedEventArgs e)
