@@ -173,7 +173,14 @@ public sealed class ProductEditorWindow : Window
         _barcode.TextChanged += (_, _) => { _barcodeTimer.Stop(); _barcodeTimer.Start(); };
         _barcodeTimer.Tick += async (_, _) => { _barcodeTimer.Stop(); await CheckBarcodeAsync(); };
         Closed += (_, _) => _barcodeTimer.Stop();
-        Loaded += (_, _) => { if (_existingId is null) _barcode.Focus(); };
+        Loaded += async (_, _) =>
+        {
+            if (_existingId is null)
+            {
+                _barcode.Focus();
+                await CheckBarcodeAsync();
+            }
+        };
         Content=new ScrollViewer { Content=panel, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
     }
 
