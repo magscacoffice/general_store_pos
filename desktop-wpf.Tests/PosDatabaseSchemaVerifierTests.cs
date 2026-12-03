@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Xunit;
+using KhanBabaPos.Wpf;
 using KhanBabaPos.Wpf.Data;
 using KhanBabaPos.Wpf.Services;
 
@@ -138,6 +139,19 @@ public sealed class PosDatabaseSchemaVerifierTests
     {
         Assert.Equal(expected, SalePricingPolicy.DefaultPrice(
             customerType, retailPrice, wholesalePrice, purchasePrice), 2);
+    }
+
+    [Fact]
+    public void ManualCartRateCannotBeSetBelowPurchaseCostPlusFivePercent()
+    {
+        var line = new CartLine("Test item", "TEST-5PCT", 10d, 1, 20d, "pcs", 10);
+        Assert.Equal(21d, line.Price, 2);
+
+        line.Price = 12d;
+        Assert.Equal(21d, line.Price, 2);
+
+        line.Price = 25d;
+        Assert.Equal(25d, line.Price, 2);
     }
 
     [Fact]
