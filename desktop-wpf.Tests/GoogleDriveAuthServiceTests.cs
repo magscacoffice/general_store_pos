@@ -24,25 +24,25 @@ public sealed class GoogleDriveAuthServiceTests
     public void AuthorizationCodeExchangeUsesPKCEAndDoesNotSendAClientSecret()
     {
         var form = GoogleDriveAuthService.CreateAuthorizationCodeTokenForm(
-            "test-code", "test-code-verifier", "http://127.0.0.1:54321/");
+            "test-code", "test-code-verifier", "http://127.0.0.1:54321/", "test-client-secret");
 
         Assert.Equal(GoogleDriveAuthService.DesktopClientId, form["client_id"]);
         Assert.Equal("authorization_code", form["grant_type"]);
         Assert.Equal("test-code", form["code"]);
         Assert.Equal("test-code-verifier", form["code_verifier"]);
         Assert.Equal("http://127.0.0.1:54321/", form["redirect_uri"]);
-        Assert.DoesNotContain("client_secret", form.Keys);
+        Assert.Equal("test-client-secret", form["client_secret"]);
     }
 
     [Fact]
     public void RefreshExchangeUsesInstalledAppClientWithoutAClientSecret()
     {
-        var form = GoogleDriveAuthService.CreateRefreshTokenForm("test-refresh-token");
+        var form = GoogleDriveAuthService.CreateRefreshTokenForm("test-refresh-token", "test-client-secret");
 
         Assert.Equal(GoogleDriveAuthService.DesktopClientId, form["client_id"]);
         Assert.Equal("refresh_token", form["grant_type"]);
         Assert.Equal("test-refresh-token", form["refresh_token"]);
-        Assert.DoesNotContain("client_secret", form.Keys);
+        Assert.Equal("test-client-secret", form["client_secret"]);
     }
 
     [Fact]
