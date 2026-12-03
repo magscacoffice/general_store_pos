@@ -29,6 +29,14 @@ jobs:
       - name: Publish portable Windows x64 test app
         run: dotnet publish desktop-wpf/KhanBabaPos.Wpf.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output artifacts/KhanBabaPOS-Windows-Test
 
+      - name: Add OAuth client configuration
+        shell: pwsh
+        env:
+          GOOGLE_WINDOWS_CLIENT_SECRET: ${{ secrets.GOOGLE_WINDOWS_CLIENT_SECRET }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GOOGLE_WINDOWS_CLIENT_SECRET)) { throw "GOOGLE_WINDOWS_CLIENT_SECRET repository secret is required to package the Windows Drive OAuth test build." }
+          Set-Content -LiteralPath "artifacts/KhanBabaPOS-Windows-Test/GoogleOAuthClientSecret.txt" -Value $env:GOOGLE_WINDOWS_CLIENT_SECRET -NoNewline
+
       - name: Add test-build instructions
         shell: pwsh
         run: |
