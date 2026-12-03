@@ -188,9 +188,10 @@
                         </Border>
                     </Popup>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                    <TextBlock Text="Pending bill" VerticalAlignment="Center" Foreground="#65736C" Margin="0,0,7,0"/>
+                    <TextBlock Text="Pending bill • F3 / Shift+F3" VerticalAlignment="Center" Foreground="#65736C" Margin="0,0,7,0"/>
                     <ComboBox x:Name="PendingBillsBox" Width="155" DisplayMemberPath="Label"
-                              SelectedValuePath="BillId" SelectionChanged="PendingBillsBox_SelectionChanged"/>
+                              SelectedValuePath="BillId" SelectionChanged="PendingBillsBox_SelectionChanged"
+                              ToolTip="F3: next pending bill • Shift+F3: previous pending bill"/>
                 </StackPanel>
                 <Button Grid.Column="2" Content="+ New Bill • F5" Click="NewSale_Click" Margin="0" VerticalAlignment="Center"/>
             </Grid>
