@@ -364,3 +364,13 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] Added a third schema-v18 integration test proving expenses and reminders with missing stable IDs keep the snapshot pending, then import exactly once after stable IDs arrive.
 - [x] Confirmed: these tests exercise the local snapshot merge/import path against disposable schema-v18 databases. They do not replace live Google OAuth, real Drive upload/download, two-device offline/online, or owner-side accounting acceptance.
 - [x] No APK, Windows ZIP, installer, or release artifact was generated for this test-only milestone.
+
+## Owner-approved follow-up — Windows Drive OAuth token exchange (2026-12-03)
+
+- [x] Reproduced the source-level cause reported by the owner: the Windows WPF OAuth authorization-code and refresh-token forms omitted `client_secret`, while the Windows build used the configured OAuth client ID.
+- [x] Updated both token-exchange forms to require and send the configured client secret. Updated unit tests to assert the secret is included in both requests.
+- [x] Windows packaging workflows now require the GitHub Actions repository secret `GOOGLE_WINDOWS_CLIENT_SECRET` and write it to the packaged app's `GoogleOAuthClientSecret.txt` at build time. The secret is not committed to source or printed in workflow logs.
+- [ ] Verify the repository secret is set to the secret belonging to the matching **Desktop/installed-app OAuth client**. Do not use a Web application client secret in a distributed desktop app. A native app's bundled client credential is not a secure place for a confidential web-client secret.
+- [ ] Build and download a new Windows test artifact from this fix; the previously downloaded artifact does not contain the new token-exchange code/configuration.
+- [ ] On a disposable database, connect the same Gmail account used by Android, verify initial authorization, then run Android→Windows and Windows→Android sync, duplicate-delivery, offline/retry and conflict checks. Keep live store data untouched until acceptance passes.
+- [ ] Live OAuth and two-device acceptance are still pending; do not mark Drive sync production-accepted based on CI alone.
