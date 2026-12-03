@@ -220,7 +220,10 @@
                             <TextBlock Text="Current Bill" FontSize="17" FontWeight="Bold" Foreground="#20342D"/>
                         </DockPanel>
                         <DataGrid x:Name="CartGrid" Grid.Row="1" ItemsSource="{Binding CartLines}"
-                                  SelectionMode="Single" SelectionUnit="FullRow">
+                                  SelectionMode="Single" SelectionUnit="FullRow"
+                                  PreviewKeyDown="CartGrid_PreviewKeyDown"
+                                  PreparingCellForEdit="CartGrid_PreparingCellForEdit"
+                                  CellEditEnding="CartGrid_CellEditEnding">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="82" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
