@@ -374,3 +374,15 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [ ] Build and download a new Windows test artifact from this fix; the previously downloaded artifact does not contain the new token-exchange code/configuration.
 - [ ] On a disposable database, connect the same Gmail account used by Android, verify initial authorization, then run Android→Windows and Windows→Android sync, duplicate-delivery, offline/retry and conflict checks. Keep live store data untouched until acceptance passes.
 - [ ] Live OAuth and two-device acceptance are still pending; do not mark Drive sync production-accepted based on CI alone.
+
+
+## Owner-requested Windows cashier workflow fixes (2026-12-03)
+
+- [x] **Unknown barcode handling:** after an exact barcode lookup and product search return no match, prompt the Admin to add the scanned barcode to inventory. Prefill the barcode in the existing product editor, validate uniqueness, use the existing inventory safety-backup/create path, and add the item to the cart only when the new product has available stock. Non-admin users receive an Admin-required message. Fuzzy matches are shown for explicit selection and are never silently added as a different product.
+- [x] **Manual sale-rate entry:** entering the Rate cell clears its editor so the cashier can type a replacement value. The rate binding commits after editing (not on each keystroke). Any rate below purchase cost is clamped to purchase cost + 5%, rounded to two decimal places; the same minimum applies to the default retail/wholesale sale rate and restored cart lines.
+- [x] **Cart arrow-key editing:** Up/Down moves between cart rows; Left/Right moves between editable quantity and rate cells and starts editing. Left/Right remain normal caret keys while a value editor is active. Blank rate edits resolve to the 5%-above-cost minimum.
+- [x] **Pending bill navigation:** F3 cycles to the next saved pending bill and Shift+F3 to the previous one. The active draft is persisted before switching. F5 remains New Bill. The shortcuts are shown beside the pending-bill selector and in F1 help.
+- [x] Android Flutter source is unchanged; these are Windows WPF cashier-workflow changes.
+- [ ] WPF Release build and all regression tests must pass on GitHub Actions before merging. Verify unknown-product add with Admin/non-Admin, duplicate barcode rejection, stock-zero handling, 5% floor, rate editing, arrow-key navigation, pending bill cycling and draft preservation on a disposable schema-v18 database.
+- [ ] Owner must verify scanner keyboard-wedge behaviour, cart editing and pending bill navigation on the actual Windows cashier PC. CI is not a substitute for real-device acceptance.
+- [ ] Do not generate Windows ZIP/installer/APK artifacts for this code-validation PR; create requested real-device test artifacts only after the owner authorizes the build.
