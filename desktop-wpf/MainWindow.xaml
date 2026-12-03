@@ -230,7 +230,7 @@
                                 <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Qty (F11/F12)" Binding="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="52"/>
                                 <DataGridTextColumn Header="Unit" Binding="{Binding StockUnit}" Width="52" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Rate" Binding="{Binding Price, StringFormat=N2, UpdateSourceTrigger=PropertyChanged}" Width="72"/>
+                                <DataGridTextColumn Header="Rate" Binding="{Binding Price, StringFormat=N2, UpdateSourceTrigger=LostFocus}" Width="72"/>
                                 <DataGridTextColumn Header="Amount" Binding="{Binding LineTotal, StringFormat=N2}" Width="82" IsReadOnly="True"/>
                             </DataGrid.Columns>
                         </DataGrid>
