@@ -18,6 +18,21 @@ public sealed class GoogleDriveAuthService
 {
     internal const string DesktopClientId = "707319476515-vtdi3s5vn0tudh3ihnppco14kkrgtk78.apps.googleusercontent.com";
     internal const string Scope = "openid email https://www.googleapis.com/auth/drive.file";
+    private const string ClientSecretFileName = "GoogleOAuthClientSecret.txt";
+
+    internal static string GetConfiguredClientSecret()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, ClientSecretFileName);
+        if (!File.Exists(path))
+            throw new InvalidOperationException(
+                "Google Drive OAuth client secret is not configured in this Windows test build. " +
+                "Please download the latest Windows artifact after the OAuth fix.");
+        var secret = File.ReadAllText(path).Trim();
+        if (string.IsNullOrWhiteSpace(secret))
+            throw new InvalidOperationException(
+                "Google Drive OAuth client secret file is empty. Rebuild the Windows artifact with the GitHub Actions secret configured.");
+        return secret;
+    }
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
     private readonly string _tokenPath;
 
@@ -42,27 +57,32 @@ public sealed class GoogleDriveAuthService
         return $"drive_tokens_{hash}.dat";
     }
 
-    internal static Dictionary<string, string> CreateRefreshTokenForm(string refreshToken)
+    internal static Dictionary<string, string> CreateRefreshTokenForm(string refreshToken, string clientSecret)
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
             throw new ArgumentException("Refresh token is required.", nameof(refreshToken));
+        if (string.IsNullOrWhiteSpace(clientSecret))
+            throw new ArgumentException("Google OAuth client secret is required.", nameof(clientSecret));
         return new Dictionary<string, string>
         {
             ["client_id"] = DesktopClientId,
+            ["client_secret"] = clientSecret,
             ["refresh_token"] = refreshToken,
             ["grant_type"] = "refresh_token"
         };
     }
 
     internal static Dictionary<string, string> CreateAuthorizationCodeTokenForm(
-        string code, string codeVerifier, string redirectUri)
+        string code, string codeVerifier, string redirectUri, string clientSecret)
     {
         if (string.IsNullOrWhiteSpace(code)) throw new ArgumentException("Authorization code is required.", nameof(code));
         if (string.IsNullOrWhiteSpace(codeVerifier)) throw new ArgumentException("PKCE code verifier is required.", nameof(codeVerifier));
         if (string.IsNullOrWhiteSpace(redirectUri)) throw new ArgumentException("Loopback redirect URI is required.", nameof(redirectUri));
+        if (string.IsNullOrWhiteSpace(clientSecret)) throw new ArgumentException("Google OAuth client secret is required.", nameof(clientSecret));
         return new Dictionary<string, string>
         {
             ["client_id"] = DesktopClientId,
+            ["client_secret"] = clientSecret,
             ["code"] = code,
             ["code_verifier"] = codeVerifier,
             ["grant_type"] = "authorization_code",
@@ -138,7 +158,7 @@ public sealed class GoogleDriveAuthService
     private static async Task<DriveTokenSet> RefreshAsync(
         string refreshToken, CancellationToken cancellationToken)
     {
-        var form = CreateRefreshTokenForm(refreshToken);
+        var form = CreateRefreshTokenForm(refreshToken, GetConfiguredClientSecret());
 
         using var response = await Http.PostAsync(
             "https://oauth2.googleapis.com/token",
@@ -254,7 +274,7 @@ public sealed class GoogleDriveAuthService
                     "Google authorization was cancelled or returned an invalid state.");
         }
 
-        var form = CreateAuthorizationCodeTokenForm(code!, verifier, redirectUri);
+        var form = CreateAuthorizationCodeTokenForm(code!, verifier, redirectUri, GetConfiguredClientSecret());
         using var tokenResponse = await Http.PostAsync(
             "https://oauth2.googleapis.com/token",
             new FormUrlEncodedContent(form), cancellationToken);
