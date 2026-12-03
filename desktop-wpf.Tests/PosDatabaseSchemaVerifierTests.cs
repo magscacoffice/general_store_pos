@@ -134,6 +134,7 @@ public sealed class PosDatabaseSchemaVerifierTests
     [InlineData("Khata", 22d, 18d, 10d, 22d)]
     [InlineData("Wholesale", 22d, 15d, 20d, 21d)]
     [InlineData("Retail", 8d, 0d, 10d, 10.5d)]
+    [InlineData("Retail", 10.25d, 0d, 10d, 10.25d)]
     public void WpfSalePricingPolicyUsesWholesaleFallbackAndCostFloor(
         string customerType, double retailPrice, double wholesalePrice, double purchasePrice, double expected)
     {
