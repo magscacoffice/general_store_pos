@@ -2,6 +2,9 @@ name: Publish Native WPF Test Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - codex/customer-khata-billing-2026-12-04
 
 permissions:
   contents: read
