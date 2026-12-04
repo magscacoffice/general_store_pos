@@ -3755,6 +3755,46 @@ class DBHelper {
     unawaited(syncPendingChanges());
   }
 
+  // Manual customer-ledger adjustment. Debit increases the amount owed;
+  // credit reduces it. Both balance and sync queue are committed atomically.
+  static Future<void> recordKhataManualEntry({
+    required int partyId,
+    required double amount,
+    required String entryType,
+    String note = '',
+  }) async {
+    if (!amount.isFinite || amount <= 0) throw Exception('Amount must be greater than zero.');
+    if (!const {'manual_debit', 'manual_credit'}.contains(entryType)) {
+      throw Exception('Unsupported Khata entry type.');
+    }
+    final db = await database;
+    await db.transaction((txn) async {
+      final rows = await txn.query('parties',
+          where: 'id = ? AND type = ?', whereArgs: [partyId, 'customer'], limit: 1);
+      if (rows.isEmpty) throw Exception('Customer not found.');
+      final balance = (rows.first['balance'] as num?)?.toDouble() ?? 0.0;
+      if (entryType == 'manual_credit' && amount > balance + 0.000001) {
+        throw Exception('Credit amount cannot exceed the outstanding balance.');
+      }
+      final nextBalance = entryType == 'manual_debit' ? balance + amount : balance - amount;
+      await txn.update('parties', {'balance': nextBalance}, where: 'id = ?', whereArgs: [partyId]);
+      final entry = <String, dynamic>{
+        'party_id': partyId,
+        'party_sync_id': rows.first['sync_id']?.toString(),
+        'sync_id': _newSyncId(),
+        'type': entryType,
+        'amount': amount,
+        'note': note.trim(),
+        'date': DateTime.now().toIso8601String().substring(0, 19),
+      };
+      await txn.insert('khata_transactions', entry);
+      await _queueRow(txn, 'khata_transactions', entry, remove: ['party_id']);
+      final updated = await txn.query('parties', where: 'id = ?', whereArgs: [partyId], limit: 1);
+      if (updated.isNotEmpty) await _queueRow(txn, 'parties', Map<String, dynamic>.from(updated.first));
+    });
+    unawaited(syncPendingChanges());
+  }
+
   static Future<List<Map<String, dynamic>>> getKhataTransactions(
     int partyId,
   ) async {
