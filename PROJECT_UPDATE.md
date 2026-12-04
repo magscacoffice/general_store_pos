@@ -435,3 +435,26 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [ ] Confirm the Customer Khata screen contains no Report, Reminder, SMS or scheduled follow-up popup/action; confirm existing global reports/reminders remain intact and unrelated data is preserved.
 - [ ] Update this file with actual modified paths, test results, CI run links and remaining physical-device acceptance. Do not mark feature complete based on source edits alone.
 - [ ] No APK, Windows ZIP, installer or other artifact is generated unless separately authorized by the owner; accumulate related implementation and documentation changes into a consolidated branch/PR.
+
+## Implementation checkpoint — Customer Khata & direct billing (2026-12-04)
+
+### Source changes in draft PR #12
+- [x] Flutter Customer Khata list now displays customer count and has instant local search by name/phone (also searches alternate phone/CNIC if those fields are present in a compatible record).
+- [x] Flutter individual customer ledger was simplified: statement/PDF/share/report actions removed from the screen; manual debit/credit entry with Rs. amount and calculator keypad added; the Add Items action opens the existing New Sale workflow with the selected customer prefilled and Credit selected by default.
+- [x] Flutter `DBHelper.recordKhataManualEntry` updates customer balance, creates a stable-ID `khata_transactions` row and queues both transaction and party updates atomically; manual debit increases due balance, manual credit reduces it and cannot exceed current due.
+- [x] Windows WPF Customer Khata retains name/phone instant search, displays total customer count and filtered count, and no longer exposes the WhatsApp reminder action from this workflow.
+- [x] WPF individual ledger no longer displays report/statement copy/PDF actions. It now has manual debit/credit entry with calculator keypad and an Add Items Bill action.
+- [x] WPF direct customer bill composer searches inventory by name/barcode, shows stock and rates, supports multiple items and quantity/rate entry, defaults to Credit, allows Cash/Partial, and posts through the existing `SalePostingService` transaction so sale, stock and customer balance remain linked.
+- [x] WPF manual Khata entries use a verified pre-write backup, update the party balance and ledger transaction in one SQLite transaction, and distinguish manual debit/credit in the ledger balance math.
+- [x] Added WPF manual debit/credit semantics tests. No SQLite schema version/table/column changes and no release artifact were created.
+
+### Validation recorded for commit `0241bb13f272ef1c4973f12f293c0a6a684c7b61`
+- [x] Android analyzer + Flutter tests passed: Actions run `47262663413` (no APK/artifact).
+- [x] WPF Release build/package validation and WPF regression tests passed: Actions run `47262663418`; packaging steps were skipped for this PR.
+- [x] Focused WPF validation passed with **122 tests, 0 failed**: Actions run `47262663873`.
+- [ ] The calculator keypad and final documentation checkpoint were committed after the above validation. Re-run Android and WPF validation on the latest PR head `85836e9cfaaecb111ddaa2ba5468fa7776b48381` before merge.
+
+### Remaining required work — do not mark the whole client request complete
+- [ ] **Customer profile fields:** Current schema-v18 `parties` table has only name, phone, type, customer_type, sync_id and balance; Alternate Phone, CNIC and Address are not persisted. Design and test a backward-compatible additive migration and cross-platform sync mapping before exposing editable profile fields.
+- [ ] **Voice/image attachments:** Current ledger schema stores a text note only; it has no durable attachment entity, media file lifecycle, backup/restore handling or Drive snapshot file-transfer contract. Implement recording/gallery selection plus attachment persistence and Android↔Windows transfer only after a versioned, backward-compatible attachment design is approved and tested. Do not store media bytes or private absolute paths in the note field.
+- [ ] Acceptance tests still required on actual Android/Windows devices: barcode scan, stock validation, partial/full payment, direct Khata bill, customer isolation, app restart, backup/restore, duplicate snapshot replay, offline sync/conflict and attachment lifecycle once implemented.
