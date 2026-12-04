@@ -78,7 +78,7 @@ public sealed class CustomerBillEntryWindow : Window
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var left = new DockPanel { Margin = new Thickness(0, 0, 8, 0) };
-        _search.Height = 36; _search.Padding = new Thickness(8); _search.ToolTip = "Search item name or scan/type barcode";
+        _search.Height = 36; _search.Padding = new Thickness(8); _search.ToolTip = "Search item name or scan exact barcode; stock and retail/wholesale rates are shown";
         DockPanel.SetDock(_search, Dock.Top); left.Children.Add(_search);
         var addNewProduct = new Button { Content = "Add New Inventory Item", Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         addNewProduct.Click += async (_, _) => { try { new InventoryWindow { Owner = this }.ShowDialog(); await SearchAsync(); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "Inventory", MessageBoxButton.OK, MessageBoxImage.Warning); } };
