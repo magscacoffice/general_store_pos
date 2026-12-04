@@ -458,3 +458,8 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [ ] **Customer profile fields:** Current schema-v18 `parties` table has only name, phone, type, customer_type, sync_id and balance; Alternate Phone, CNIC and Address are not persisted. Design and test a backward-compatible additive migration and cross-platform sync mapping before exposing editable profile fields.
 - [ ] **Voice/image attachments:** Current ledger schema stores a text note only; it has no durable attachment entity, media file lifecycle, backup/restore handling or Drive snapshot file-transfer contract. Implement recording/gallery selection plus attachment persistence and Android↔Windows transfer only after a versioned, backward-compatible attachment design is approved and tested. Do not store media bytes or private absolute paths in the note field.
 - [ ] Acceptance tests still required on actual Android/Windows devices: barcode scan, stock validation, partial/full payment, direct Khata bill, customer isolation, app restart, backup/restore, duplicate snapshot replay, offline sync/conflict and attachment lifecycle once implemented.
+
+### Direct Khata bill picker refinement (2026-12-04)
+- [x] WPF customer bill item results display product name, exact barcode, available stock/unit, retail rate and wholesale rate.
+- [x] Added an Admin-permission-guarded **Add New Inventory Item** action directly in the Khata bill picker; after the inventory window closes, the item search refreshes.
+- [ ] Revalidate this latest direct-bill picker change on the current PR head before merge; CI must not be inferred from an earlier commit.
