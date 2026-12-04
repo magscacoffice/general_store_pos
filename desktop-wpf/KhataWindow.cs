@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows.Documents;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using KhanBabaPos.Wpf.Services;
 
 namespace KhanBabaPos.Wpf;
@@ -306,6 +307,17 @@ internal sealed class ManualKhataEntryWindow:Window
         _type.Items.Add(new ComboBoxItem{Content="Credit / Jama (balance decreases)",Tag="manual_credit"});
         _type.SelectedIndex=0;_type.Height=34;panel.Children.Add(_type);
         panel.Children.Add(new TextBlock{Text="Amount (Rs.) *",Margin=new Thickness(0,12,0,4)});_amount.Height=34;_amount.Padding=new Thickness(8);_amount.PreviewTextInput+=(s,e)=>e.Handled=!e.Text.All(c=>char.IsDigit(c)||c=='.');panel.Children.Add(_amount);
+        var keypad=new UniformGrid{Columns=3,Rows=4,Margin=new Thickness(0,8,0,0)};
+        foreach(var key in new[]{"7","8","9","4","5","6","1","2","3","0",".","⌫"}){
+            var keyButton=new Button{Content=key,Height=34,Margin=new Thickness(2)};
+            keyButton.Click+=(_,_)=>{
+                if(key=="⌫"){if(_amount.Text.Length>0)_amount.Text=_amount.Text[..^1];}
+                else if(key!="."||!_amount.Text.Contains('.'))_amount.Text+=key;
+                _amount.CaretIndex=_amount.Text.Length;
+            };
+            keypad.Children.Add(keyButton);
+        }
+        panel.Children.Add(keypad);
         panel.Children.Add(new TextBlock{Text="Note (optional)",Margin=new Thickness(0,12,0,4)});_note.Height=34;_note.Padding=new Thickness(8);panel.Children.Add(_note);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,16,0,0)};
         var cancel=new Button{Content="Cancel",Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,0,8,0)};cancel.Click+=(_,_)=>Close();

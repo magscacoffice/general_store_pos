@@ -70,6 +70,25 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(labelText: 'Amount (Rs.)', prefixText: 'Rs. '),
                 ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 5,
+                  runSpacing: 5,
+                  children: ['7','8','9','4','5','6','1','2','3','0','.','⌫'].map((key) =>
+                    SizedBox(width: 54, child: OutlinedButton(
+                      onPressed: () {
+                        if (key == '⌫') {
+                          if (amount.text.isNotEmpty) amount.text = amount.text.substring(0, amount.text.length - 1);
+                        } else if (key != '.' || !amount.text.contains('.')) {
+                          amount.text += key;
+                        }
+                        amount.selection = TextSelection.collapsed(offset: amount.text.length);
+                        setDialogState(() {});
+                      },
+                      child: Text(key, style: const TextStyle(fontSize: 18)),
+                    )),
+                  ).toList(),
+                ),
                 TextField(controller: note, decoration: const InputDecoration(labelText: 'Note (optional)')),
               ]),
             ),
