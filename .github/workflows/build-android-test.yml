@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/complete-project-pendings
+      - codex/customer-khata-billing-2026-12-04
     paths:
       - 'lib/**'
       - 'test/**'
