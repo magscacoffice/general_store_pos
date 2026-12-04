@@ -1194,7 +1194,7 @@ public partial class MainWindow : Window
     private void Khata_Click(object sender, RoutedEventArgs e)
     {
         if (!EnsureAdminAccess()) return;
-        var khata = new KhataWindow { Owner = this };
+        var khata = new KhataWindow(_access, _session) { Owner = this };
         khata.ShowDialog();
         FocusScanner();
     }

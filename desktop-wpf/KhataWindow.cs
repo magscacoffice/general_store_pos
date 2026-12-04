@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows.Documents;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using KhanBabaPos.Wpf.Services;
 
 namespace KhanBabaPos.Wpf;
@@ -15,8 +16,12 @@ public sealed class KhataWindow:Window
     private readonly TextBox _search=new();
     private readonly DataGrid _grid=new(){AutoGenerateColumns=false,IsReadOnly=true,CanUserAddRows=false,EnableRowVirtualization=true,EnableColumnVirtualization=true,RowHeight=36};
     private readonly TextBlock _status=new(){VerticalAlignment=VerticalAlignment.Center};
+    private readonly AccessService? _access;
+    private readonly AccessSession? _session;
+    private int _totalCustomers;
 
-    public KhataWindow(){
+    public KhataWindow(AccessService? access=null,AccessSession? session=null){
+        _access=access;_session=session;
         Title="Customer Khata | Khan Baba POS";Width=1050;Height=700;MinWidth=850;MinHeight=540;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=System.Windows.Media.Brushes.WhiteSmoke;
         Content=BuildLayout();_grid.ItemsSource=Customers;Loaded+=async(_,_)=>await LoadAsync();
@@ -35,7 +40,6 @@ public sealed class KhataWindow:Window
 
         var toolbar=new DockPanel{LastChildFill=false,Margin=new Thickness(0,0,0,12)};
         _search.Width=300;_search.Height=36;_search.Padding=new Thickness(8,6,8,6);_search.ToolTip="Search customer name or phone";toolbar.Children.Add(_search);
-        var reminder=Btn("WhatsApp Reminder");reminder.Click+=(_,_)=>SendWhatsAppReminder();DockPanel.SetDock(reminder,Dock.Right);toolbar.Children.Add(reminder);
         var ledger=Btn("View Ledger");ledger.Click+=async(_,_)=>await OpenLedgerAsync();DockPanel.SetDock(ledger,Dock.Right);toolbar.Children.Add(ledger);
         var receipt=Btn("Record Receipt");receipt.Click+=async(_,_)=>await ReceiptAsync();DockPanel.SetDock(receipt,Dock.Right);toolbar.Children.Add(receipt);
         DockPanel.SetDock(toolbar,Dock.Top);root.Children.Add(toolbar);
@@ -55,17 +59,12 @@ public sealed class KhataWindow:Window
 
     private static Button Btn(string text)=>new(){Content=text,Padding=new Thickness(12,8,12,8),Margin=new Thickness(6,0,0,0)};
     private async Task LoadAsync(){
-        try{var rows=await _service.GetCustomersAsync(_search.Text);Customers.Clear();foreach(var row in rows)Customers.Add(row);_status.Text=$"{Customers.Count:N0} Khata customer(s)";}
+        try{var rows=await _service.GetCustomersAsync(_search.Text);_totalCustomers=await _service.GetCustomerCountAsync();Customers.Clear();foreach(var row in rows)Customers.Add(row);_status.Text=$"{_totalCustomers:N0} customers • {Customers.Count:N0} shown";}
         catch(Exception ex){_status.Text="Khata load failed: "+ex.Message;}
-    }
-    private void SendWhatsAppReminder(){
-        if(_grid.SelectedItem is not KhataCustomer customer)return;
-        try{WhatsAppReminderService.ReviewAndOpen(this,customer.Name,customer.Phone,customer.Balance);}
-        catch(Exception ex){MessageBox.Show(ex.Message,"WhatsApp reminder",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
     private async Task OpenLedgerAsync(){
         if(_grid.SelectedItem is not KhataCustomer customer)return;
-        try{var ledger=await _service.GetLedgerAsync(customer.Id,customer.Balance);new CustomerLedgerWindow(customer,ledger,_service){Owner=this}.ShowDialog();await LoadAsync();}
+        try{var ledger=await _service.GetLedgerAsync(customer.Id,customer.Balance);new CustomerLedgerWindow(customer,ledger,_service,_access,_session){Owner=this}.ShowDialog();await LoadAsync();}
         catch(Exception ex){MessageBox.Show(ex.Message,"Ledger unavailable",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
     private async Task ReceiptAsync(){
@@ -81,13 +80,15 @@ public sealed class CustomerLedgerWindow:Window
 {
     private readonly KhataCustomer _customer;
     private readonly KhataService _service;
+    private readonly AccessService? _access;
+    private readonly AccessSession? _session;
     private readonly ObservableCollection<KhataEntry> _entries;
     private readonly TextBlock _balanceText=new();
     private readonly DatePicker _from=new(){SelectedDate=DateTime.Today,Width=130};
     private readonly DatePicker _to=new(){SelectedDate=DateTime.Today,Width=130};
     private double _balance;
-    public CustomerLedgerWindow(KhataCustomer customer,IReadOnlyList<KhataEntry> entries,KhataService service){
-        _customer=customer;_balance=customer.Balance;_service=service;_entries=new ObservableCollection<KhataEntry>(entries);
+    public CustomerLedgerWindow(KhataCustomer customer,IReadOnlyList<KhataEntry> entries,KhataService service,AccessService? access=null,AccessSession? session=null){
+        _customer=customer;_balance=customer.Balance;_service=service;_access=access;_session=session;_entries=new ObservableCollection<KhataEntry>(entries);
         Title=$"Khata Ledger | {customer.Name}";Width=980;Height=680;MinWidth=760;MinHeight=520;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=System.Windows.Media.Brushes.WhiteSmoke;
         Content=BuildLayout();
@@ -109,19 +110,11 @@ public sealed class CustomerLedgerWindow:Window
         grid.Columns.Add(new DataGridTextColumn{Header="Credit",Binding=new System.Windows.Data.Binding("Credit"){StringFormat="N2"},Width=100});
         grid.Columns.Add(new DataGridTextColumn{Header="Balance",Binding=new System.Windows.Data.Binding("RunningBalance"){StringFormat="N2"},Width=110});
         var footer=new StackPanel{Margin=new Thickness(0,12,0,0)};
-        var period=new WrapPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,8)};
-        period.Children.Add(new TextBlock{Text="Statement From",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});
-        period.Children.Add(_from);
-        period.Children.Add(new TextBlock{Text="To",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,6,0)});
-        period.Children.Add(_to);
-        var periodPdf=new Button{Content="Print / Save Period PDF",Padding=new Thickness(12,8,12,8),Margin=new Thickness(10,0,0,0)};
-        periodPdf.Click+=async(_,_)=>await ExportPeriodStatementAsync();period.Children.Add(periodPdf);
-        footer.Children.Add(period);
         var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
-        var copy=new Button{Content="Copy Full Ledger",Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,0,8,0)};
-        copy.Click+=(_,_)=>CopyLedger();actions.Children.Add(copy);
-        var ledgerPdf=new Button{Content="Print / Save Full Ledger PDF",Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,0,8,0)};
-        ledgerPdf.Click+=async(_,_)=>await SaveLedgerPdfAsync();actions.Children.Add(ledgerPdf);
+        var manual=new Button{Content="Manual Entry",Padding=new Thickness(14,8,14,8),Margin=new Thickness(0,0,8,0)};
+        manual.Click+=async(_,_)=>await ManualEntryAsync();actions.Children.Add(manual);
+        var bill=new Button{Content="Add Items Bill",Padding=new Thickness(14,8,14,8),Margin=new Thickness(0,0,8,0),IsEnabled=_access is not null&&_session is not null};
+        bill.Click+=async(_,_)=>await AddItemsBillAsync();actions.Children.Add(bill);
         var receipt=new Button{Content="Record Receipt",Padding=new Thickness(14,8,14,8),Margin=new Thickness(0,0,8,0)};
         receipt.Click+=async(_,_)=>await ReceiptAsync();actions.Children.Add(receipt);
         var close=new Button{Content="Close",Padding=new Thickness(14,8,14,8)};close.Click+=(_,_)=>Close();actions.Children.Add(close);
@@ -231,6 +224,34 @@ public sealed class CustomerLedgerWindow:Window
         }
     }
 
+    private async Task ManualEntryAsync()
+    {
+        var input=ManualKhataEntryWindow.Show(this,_customer with { Balance=_balance });
+        if(input is null)return;
+        try{
+            await _service.RecordManualEntryAsync(_customer.Id,input.Value.Amount,input.Value.Type,input.Value.Note);
+            var rows=await _service.GetCustomersAsync();
+            var updated=rows.FirstOrDefault(x=>x.Id==_customer.Id);
+            if(updated is not null)_balance=updated.Balance;
+            _balanceText.Text=$"Outstanding: Rs. {_balance:N2}";
+            var ledger=await _service.GetLedgerAsync(_customer.Id,_balance);_entries.Clear();foreach(var entry in ledger)_entries.Add(entry);
+        }catch(Exception ex){MessageBox.Show(ex.Message,"Khata entry could not be saved",MessageBoxButton.OK,MessageBoxImage.Warning);}
+    }
+
+    private async Task AddItemsBillAsync()
+    {
+        if(_access is null||_session is null)return;
+        try{
+            var bill=new CustomerBillEntryWindow(_customer,_access,_session){Owner=this};
+            if(bill.ShowDialog()!=true)return;
+            var rows=await _service.GetCustomersAsync();
+            var updated=rows.FirstOrDefault(x=>x.Id==_customer.Id);
+            if(updated is not null)_balance=updated.Balance;
+            _balanceText.Text=$"Outstanding: Rs. {_balance:N2}";
+            var ledger=await _service.GetLedgerAsync(_customer.Id,_balance);_entries.Clear();foreach(var entry in ledger)_entries.Add(entry);
+        }catch(Exception ex){MessageBox.Show(ex.Message,"Customer bill could not be opened",MessageBoxButton.OK,MessageBoxImage.Warning);}
+    }
+
     private async Task ReceiptAsync(){
         var input=ReceiptInputWindow.Show(this,_customer with { Balance=_balance });if(input is null)return;
         try{
@@ -270,3 +291,44 @@ internal sealed class ReceiptInputWindow:Window
         var dialog=new ReceiptInputWindow(customer){Owner=owner};dialog.ShowDialog();return dialog._result;
     }
 }
+
+internal sealed class ManualKhataEntryWindow:Window
+{
+    private readonly TextBox _amount=new(),_note=new();
+    private readonly ComboBox _type=new();
+    private (double Amount,string Type,string Note)? _result;
+    private ManualKhataEntryWindow(KhataCustomer customer){
+        Title="Customer Khata Manual Entry";Width=420;Height=390;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowStyle=WindowStyle.ToolWindow;ResizeMode=ResizeMode.NoResize;
+        var panel=new StackPanel{Margin=new Thickness(20)};
+        panel.Children.Add(new TextBlock{Text=$"Khata: {customer.Name}",FontSize=18,FontWeight=FontWeights.Bold,Margin=new Thickness(0,0,0,12)});
+        panel.Children.Add(new TextBlock{Text=$"Outstanding: Rs. {customer.Balance:N2}"});
+        panel.Children.Add(new TextBlock{Text="Entry Type",Margin=new Thickness(0,12,0,4)});
+        _type.Items.Add(new ComboBoxItem{Content="Debit / Udhaar (balance increases)",Tag="manual_debit"});
+        _type.Items.Add(new ComboBoxItem{Content="Credit / Jama (balance decreases)",Tag="manual_credit"});
+        _type.SelectedIndex=0;_type.Height=34;panel.Children.Add(_type);
+        panel.Children.Add(new TextBlock{Text="Amount (Rs.) *",Margin=new Thickness(0,12,0,4)});_amount.Height=34;_amount.Padding=new Thickness(8);_amount.PreviewTextInput+=(s,e)=>e.Handled=!e.Text.All(c=>char.IsDigit(c)||c=='.');panel.Children.Add(_amount);
+        var keypad=new UniformGrid{Columns=3,Rows=4,Margin=new Thickness(0,8,0,0)};
+        foreach(var key in new[]{"7","8","9","4","5","6","1","2","3","0",".","⌫"}){
+            var keyButton=new Button{Content=key,Height=34,Margin=new Thickness(2)};
+            keyButton.Click+=(_,_)=>{
+                if(key=="⌫"){if(_amount.Text.Length>0)_amount.Text=_amount.Text[..^1];}
+                else if(key!="."||!_amount.Text.Contains('.'))_amount.Text+=key;
+                _amount.CaretIndex=_amount.Text.Length;
+            };
+            keypad.Children.Add(keyButton);
+        }
+        panel.Children.Add(keypad);
+        panel.Children.Add(new TextBlock{Text="Note (optional)",Margin=new Thickness(0,12,0,4)});_note.Height=34;_note.Padding=new Thickness(8);panel.Children.Add(_note);
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,16,0,0)};
+        var cancel=new Button{Content="Cancel",Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,0,8,0)};cancel.Click+=(_,_)=>Close();
+        var save=new Button{Content="محفوظ کریں",Padding=new Thickness(12,8,12,8)};save.Click+=Save_Click;
+        buttons.Children.Add(cancel);buttons.Children.Add(save);panel.Children.Add(buttons);Content=panel;
+    }
+    private void Save_Click(object sender,RoutedEventArgs e){
+        if(!double.TryParse(_amount.Text,NumberStyles.Number,CultureInfo.InvariantCulture,out var amount)||!double.IsFinite(amount)||amount<=0){MessageBox.Show("Valid amount enter karein.");return;}
+        var type=(_type.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"manual_debit";
+        _result=(amount,type,_note.Text.Trim());Close();
+    }
+    public static (double Amount,string Type,string Note)? Show(Window owner,KhataCustomer customer){var dialog=new ManualKhataEntryWindow(customer){Owner=owner};dialog.ShowDialog();return dialog._result;}
+}
+

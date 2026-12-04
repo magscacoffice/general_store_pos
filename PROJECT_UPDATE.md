@@ -386,3 +386,93 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [ ] WPF Release build and all regression tests must pass on GitHub Actions before merging. Verify unknown-product add with Admin/non-Admin, duplicate barcode rejection, stock-zero handling, 5% floor, rate editing, arrow-key navigation, pending bill cycling and draft preservation on a disposable schema-v18 database.
 - [ ] Owner must verify scanner keyboard-wedge behaviour, cart editing and pending bill navigation on the actual Windows cashier PC. CI is not a substitute for real-device acceptance.
 - [ ] Do not generate Windows ZIP/installer/APK artifacts for this code-validation PR; create requested real-device test artifacts only after the owner authorizes the build.
+
+## Client Khata & Billing Updates — Android + Windows (2026-12-04)
+
+**Scope and precedence**
+- This client request applies to both supported clients: Android Flutter/Dart and Windows native C# WPF under `desktop-wpf/`. Do not reintroduce Flutter Windows, WinUI, MAUI, web wrappers, or a second database.
+- This section supplements, and does not override, the existing local-first, schema-v18, transactional posting, sync compatibility, grouped-commit, and no-artifact-unless-authorized rules. Keep `PROJECT_UPDATE.md` as the canonical project rules/status file (the repository file is uppercase; do not create a duplicate lowercase file).
+- Preserve the exact SQLite v18 table/column names, IDs, database paths, pending-bill format, sale posting, sync IDs, tombstones and Drive snapshot envelope unless a separately documented, tested, backward-compatible migration is required. Do not write a second independent customer balance source; derive/reconcile each customer's balance using the existing party/Khata ledger and transaction services.
+- Keep local-first behavior. Do not introduce Firebase/Firestore business-data sync or send customer data/attachments to an unapproved service. All sale/stock/accounting changes must use existing atomic service/repository transaction patterns and be idempotent under sync replay.
+
+### Customer Khata list and navigation
+- [ ] Customer Khata is the primary ledger workflow. Keep Customer Khata front and center; remove or avoid Supplier, Bank Account and All Records tabs from this customer-ledger workflow unless they are an existing core setting outside the ledger.
+- [ ] Show the current total customer count at the top of the customer list.
+- [ ] Provide a prominent, focused search field at the top with immediate/debounced-as-needed local filtering by customer name and phone (and other existing searchable customer identifiers such as alternate phone/CNIC where available). Search must not require a submit button or network request.
+- [ ] Android and WPF must use equivalent labels, search behavior, empty states and customer-selection semantics; preserve existing customer types and Wholesale behavior.
+
+### Individual customer Khata screen — clean ledger
+- [ ] A customer's Khata screen must show that customer's identity/profile, running net balance and only that customer's chronological debit/credit ledger entries.
+- [ ] Use clear Urdu/customer-facing debit/credit wording equivalent to **آپ نے ادا کیے** and **آپ نے وصول کیے**, with unambiguous direction and amount.
+- [ ] Remove/hide Report generation actions/screens, payment Reminder actions/popups, SMS actions/settings toggles, and scheduled reminder/follow-up-date dialogs from the individual Customer Khata screen. Do not delete unrelated core reporting/reminder modules or their data unless separately requested.
+- [ ] Keep quick entry and direct item/bill recording available without leaving the customer's Khata.
+
+### Customer entry modes and attachments
+- [ ] Manual entry: clean amount field with Rs currency label and numeric/calculator keypad; validate positive amount, entry direction/type, date and note according to existing rules.
+- [ ] Item entry: action labeled **ائٹمز شامل کریں**; allow one or multiple active inventory items, item-name/barcode search, barcode input where the platform supports it, available stock and current sale rate display, quantity/rate editing, and an Admin-authorized add-new-item path where supported by existing inventory permissions.
+- [ ] Item-linked entries must use existing sale/purchase/stock posting services as applicable. Validate stock and cost/rate floors; update stock, sale records, customer ledger and due balance atomically. Never create a ledger-only item bill that bypasses inventory/accounting posting.
+- [ ] Voice note: expose **وائس نوٹ منسلک کریں** / Voice only where microphone permission and supported recording/storage APIs are available. Persist an attachment reference tied to the exact customer ledger/bill entry, handle permission denial/cancel/retry, and do not silently discard a successfully recorded note.
+- [ ] Gallery/receipt: provide an image picker for attaching a receipt/photo to the exact entry when supported by the platform. Respect user-selected files and permission/privacy controls; preserve original image bytes and a durable attachment reference.
+- [ ] Save action labeled **محفوظ کریں** must commit the entry and any linked sale/items in one safe transaction where possible, immediately refresh the customer's ledger and balance, and retain the attachment reference after app restart.
+- [ ] Before implementing attachment persistence, inspect existing media/attachment storage and sync contracts. Do not store large audio/image bytes in free-form notes or silently change schema/sync payload. If a new attachment table or snapshot field is required, document a versioned backward-compatible migration, file lifecycle/cleanup, backup/restore and Android↔Windows transfer behavior before code; maintain compatibility with schema-v18 devices and old snapshots.
+- [ ] Android and Windows must support equivalent attachment viewing/playback and persistence where their native APIs permit. Clearly handle unsupported codecs/file types, missing files, permission denial, deleted source files and sync conflicts without corrupting the ledger.
+
+### Customer profile/details
+- [ ] Each customer profile remains scoped to the selected customer and supports Name, Phone, Alternate Phone, CNIC and Address where fields are present in the current model/database.
+- [ ] Do not add SMS, reminder, installment or follow-up fields/controls to the customer profile unless required by an existing documented core workflow. Do not show another customer's details or ledger when switching customer IDs.
+
+### Direct customer bill creation
+- [ ] From an individual Customer Khata, the user can select inventory items and create/post a bill directly for that customer, without navigating to a separate New Sale screen and manually re-linking the customer.
+- [ ] The resulting bill, bill items, stock movements, payment/credit rows and customer ledger links must all reference the selected customer and appear in that customer's history after app restart and sync.
+- [ ] A direct Khata bill must obey the same pricing, discount, payment, due-balance, stock availability, role/permission, sale-return and transaction rollback rules as the standard New Sale workflow.
+- [ ] Android and WPF must produce equivalent accounting results and sync identifiers for the same user action. Replayed snapshots must not duplicate the bill, item movements, attachment references or ledger rows.
+
+### Acceptance criteria / validation gate
+- [ ] Android Flutter analyzer and focused unit/widget/integration tests pass; test customer count, instant search (name/phone/alternate phone/CNIC), customer isolation, debit/credit direction, manual keypad validation, multi-item bill, barcode/search, stock decrement, low-stock/out-of-stock and unauthorized add-item cases.
+- [ ] WPF Release build has 0 warnings/0 errors and all WPF tests pass; test equivalent list/search/ledger/manual/item flows, keyboard navigation/focus, and customer isolation on a disposable schema-v18 database.
+- [ ] Cross-platform tests verify direct Khata bill → stock and ledger consistency → app restart → Android/Windows snapshot exchange → duplicate delivery without double posting; test partial payment, full payment, returns, deleted/missing customer/product, stale/conflicting snapshot, and rollback on any failed linked write.
+- [ ] Test voice/image attach, cancel, permission denied, app restart, backup/restore, file missing and supported sync/transfer path on both platforms. Do not claim attachment sync is complete until an actual Android↔Windows transfer test passes.
+- [ ] Confirm the Customer Khata screen contains no Report, Reminder, SMS or scheduled follow-up popup/action; confirm existing global reports/reminders remain intact and unrelated data is preserved.
+- [ ] Update this file with actual modified paths, test results, CI run links and remaining physical-device acceptance. Do not mark feature complete based on source edits alone.
+- [ ] No APK, Windows ZIP, installer or other artifact is generated unless separately authorized by the owner; accumulate related implementation and documentation changes into a consolidated branch/PR.
+
+## Implementation checkpoint — Customer Khata & direct billing (2026-12-04)
+
+### Source changes in draft PR #12
+- [x] Flutter Customer Khata list now displays customer count and has instant local search by name/phone (also searches alternate phone/CNIC if those fields are present in a compatible record).
+- [x] Flutter individual customer ledger was simplified: statement/PDF/share/report actions removed from the screen; manual debit/credit entry with Rs. amount and calculator keypad added; the Add Items action opens the existing New Sale workflow with the selected customer prefilled and Credit selected by default.
+- [x] Flutter `DBHelper.recordKhataManualEntry` updates customer balance, creates a stable-ID `khata_transactions` row and queues both transaction and party updates atomically; manual debit increases due balance, manual credit reduces it and cannot exceed current due.
+- [x] Windows WPF Customer Khata retains name/phone instant search, displays total customer count and filtered count, and no longer exposes the WhatsApp reminder action from this workflow.
+- [x] WPF individual ledger no longer displays report/statement copy/PDF actions. It now has manual debit/credit entry with calculator keypad and an Add Items Bill action.
+- [x] WPF direct customer bill composer searches inventory by name/barcode, shows stock and rates, supports multiple items and quantity/rate entry, defaults to Credit, allows Cash/Partial, and posts through the existing `SalePostingService` transaction so sale, stock and customer balance remain linked.
+- [x] WPF manual Khata entries use a verified pre-write backup, update the party balance and ledger transaction in one SQLite transaction, and distinguish manual debit/credit in the ledger balance math.
+- [x] Added WPF manual debit/credit semantics tests. No SQLite schema version/table/column changes and no release artifact were created.
+
+### Validation recorded for commit `0241bb13f272ef1c4973f12f293c0a6a684c7b61`
+- [x] Android analyzer + Flutter tests passed: Actions run `47262663413` (no APK/artifact).
+- [x] WPF Release build/package validation and WPF regression tests passed: Actions run `47262663418`; packaging steps were skipped for this PR.
+- [x] Focused WPF validation passed with **122 tests, 0 failed**: Actions run `47262663873`.
+- [ ] The calculator keypad and final documentation checkpoint were committed after the above validation. Re-run Android and WPF validation on the latest PR head `85836e9cfaaecb111ddaa2ba5468fa7776b48381` before merge.
+
+### Remaining required work — do not mark the whole client request complete
+- [ ] **Customer profile fields:** Current schema-v18 `parties` table has only name, phone, type, customer_type, sync_id and balance; Alternate Phone, CNIC and Address are not persisted. Design and test a backward-compatible additive migration and cross-platform sync mapping before exposing editable profile fields.
+- [ ] **Voice/image attachments:** Current ledger schema stores a text note only; it has no durable attachment entity, media file lifecycle, backup/restore handling or Drive snapshot file-transfer contract. Implement recording/gallery selection plus attachment persistence and Android↔Windows transfer only after a versioned, backward-compatible attachment design is approved and tested. Do not store media bytes or private absolute paths in the note field.
+- [ ] Acceptance tests still required on actual Android/Windows devices: barcode scan, stock validation, partial/full payment, direct Khata bill, customer isolation, app restart, backup/restore, duplicate snapshot replay, offline sync/conflict and attachment lifecycle once implemented.
+
+### Direct Khata bill picker refinement (2026-12-04)
+- [x] WPF customer bill item results display product name, exact barcode, available stock/unit, retail rate and wholesale rate.
+- [x] Added an Admin-permission-guarded **Add New Inventory Item** action directly in the Khata bill picker; after the inventory window closes, the item search refreshes.
+- [ ] Revalidate this latest direct-bill picker change on the current PR head before merge; CI must not be inferred from an earlier commit.
+
+
+## Owner-requested Khata ledger sharing and product-picker usability (2026-12-04)
+
+**Applies to Android Flutter and Windows native WPF.** Implement these requirements in both supported clients with equivalent ledger totals, share options, and product selection behavior. Keep the existing schema-v18/accounting/sync contracts unless a separately documented migration is necessary.
+
+- [ ] **Ledger totals at the bottom:** Show clearly labeled cumulative totals for customer debit/amounts the shop has given or sold on credit (**آپ نے دیے / لینا ہے**, use the established ledger direction) and customer credit/amounts received (**آپ نے لیے / دینا ہے**, verify wording/direction against existing accounting semantics). Also show the final/current outstanding balance at the end of the ledger. Use the existing transaction signs and balance calculation; do not calculate totals by summing displayed rounded strings or invert debit/credit.
+- [ ] **Share current entry bill:** Each ledger entry that represents a posted bill/sale must offer a share/send action for that specific bill/receipt. Include correct customer, invoice/entry date and number, item details where available, amount, received amount and due/balance. Manual debit/credit entries must not be mislabeled as item bills.
+- [ ] **Share complete ledger as PDF:** Provide an explicit action to generate and share the selected customer's complete ledger PDF, including chronological entries, debit/credit columns, cumulative/final balance and the ledger totals. PDF generation must be local and use the platform's supported share sheet/intent; do not silently send customer data to an external service.
+- [ ] **Share total-balance reminder:** Provide a separate action to compose/send a customer balance reminder showing the customer's current outstanding amount and relevant customer/balance details. Use the OS share sheet/WhatsApp share intent when available; user must choose the recipient and confirm sending. Do not claim a WhatsApp message was delivered unless the platform confirms it.
+- [ ] **Manual Khata product picker keyboard/mouse behavior:** In the item selection list, pressing Enter on the focused/selected product adds that product to the current bill/entry. Double-clicking a product also adds it. Keep the existing Add button as an accessible fallback. Prevent duplicate accidental additions from a single double-click/Enter event, retain focus/search usability, and enforce stock, price floor and Admin inventory permissions.
+- [ ] **Validation:** Test entry-level bill sharing, full-ledger PDF share, balance reminder composition, ledger totals against known debit/credit fixtures, Enter and double-click add behavior, stock and permission restrictions, cancellation/no WhatsApp installed, and customer isolation on Android and WPF. Validate PDFs and shared text on real devices where possible.
+- [ ] Update this file with exact modified paths, CI results and artifact links after implementation. Do not mark the requirements complete or provide a test artifact containing only the documentation change; Windows ZIP and Android APK must be built from the same validated feature checkpoint and must be clearly labeled test builds.

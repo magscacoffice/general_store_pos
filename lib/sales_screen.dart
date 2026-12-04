@@ -10,10 +10,12 @@ import 'printer_screen.dart';
 
 class SalesScreen extends StatefulWidget {
   final bool embeddedInDashboard;
+  final Map<String, dynamic>? initialCustomer;
 
   const SalesScreen({
     super.key,
     this.embeddedInDashboard = false,
+    this.initialCustomer,
   });
 
   @override
@@ -45,6 +47,12 @@ class SalesScreenState extends State<SalesScreen> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialCustomer;
+    if (initial != null) {
+      selectedSaleType = initial['customer_type']?.toString() ?? 'Khata';
+      selectedCustomerId = (initial['id'] as num?)?.toInt();
+      customerPaymentMode = 'Credit';
+    }
     _loadCustomers();
   }
 
@@ -115,9 +123,9 @@ class SalesScreenState extends State<SalesScreen> {
       _recalledSaleId = null;
       overallDiscount = 0;
       isPercentageDiscount = false;
-      selectedSaleType = 'Walk-in';
-      selectedCustomerId = null;
-      customerPaymentMode = 'Cash';
+      selectedSaleType = widget.initialCustomer?['customer_type']?.toString() ?? 'Walk-in';
+      selectedCustomerId = (widget.initialCustomer?['id'] as num?)?.toInt();
+      customerPaymentMode = widget.initialCustomer == null ? 'Cash' : 'Credit';
       receivedAmountController.clear();
     });
   }
@@ -946,8 +954,9 @@ class SalesScreenState extends State<SalesScreen> {
         _recalledSaleId = null;
         overallDiscount = 0.0;
         isPercentageDiscount = false;
-        selectedCustomerId = null;
-        customerPaymentMode = 'Cash';
+        selectedSaleType = widget.initialCustomer?['customer_type']?.toString() ?? 'Walk-in';
+        selectedCustomerId = (widget.initialCustomer?['id'] as num?)?.toInt();
+        customerPaymentMode = widget.initialCustomer == null ? 'Cash' : 'Credit';
         receivedAmountController.clear();
       });
 

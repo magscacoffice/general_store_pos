@@ -12,6 +12,20 @@ class CustomerKhataScreen extends StatefulWidget {
 class _CustomerKhataScreenState extends State<CustomerKhataScreen> {
   List<Map<String, dynamic>> customers = [];
   bool busy = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+  List<Map<String, dynamic>> get _filteredCustomers {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return customers;
+    return customers.where((c) => [c['name'], c['phone'], c['alternate_phone'], c['cnic']]
+        .any((v) => (v?.toString() ?? '').toLowerCase().contains(q))).toList();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
   @override
   void initState() {
     super.initState();
@@ -109,7 +123,7 @@ class _CustomerKhataScreenState extends State<CustomerKhataScreen> {
               child: Row(
                 children: [
                   Expanded(child: Text('Customer Khata Ledger', style: Theme.of(context).textTheme.titleLarge)),
-                  Text('${customers.length} accounts', style: Theme.of(context).textTheme.bodySmall),
+                  Text('${customers.length} customers', style: Theme.of(context).textTheme.bodySmall),
                   IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh)),
                 ],
               ),
@@ -131,7 +145,7 @@ class _CustomerKhataScreenState extends State<CustomerKhataScreen> {
                     DataColumn(label: Text('Outstanding Balance'), numeric: true),
                     DataColumn(label: Text('Actions')),
                   ],
-                  rows: customers.map((customer) {
+                  rows: _filteredCustomers.map((customer) {
                     final balance = (customer['balance'] as num?)?.toDouble() ?? 0;
                     return DataRow(
                       onSelectChanged: (_) async {
@@ -190,9 +204,15 @@ class _CustomerKhataScreenState extends State<CustomerKhataScreen> {
       backgroundColor: Colors.teal,
       foregroundColor: Colors.white,
     ),
-    body: RefreshIndicator(
+    body: Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(controller: _searchController, onChanged: (value) => setState(() => _query = value), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search customer name or phone', border: OutlineInputBorder(), isDense: true)),
+        const SizedBox(height: 6),
+        Align(alignment: Alignment.centerLeft, child: Text('${_filteredCustomers.length} of ${customers.length} customers')),
+      ])),
+      Expanded(child: RefreshIndicator(
       onRefresh: _load,
-      child: customers.isEmpty
+      child: _filteredCustomers.isEmpty
           ? ListView(
               children: const [
                 SizedBox(height: 180),
@@ -204,9 +224,9 @@ class _CustomerKhataScreenState extends State<CustomerKhataScreen> {
               ],
             )
           : ListView.builder(
-              itemCount: customers.length,
+              itemCount: _filteredCustomers.length,
               itemBuilder: (ctx, i) {
-                final c = customers[i];
+                final c = _filteredCustomers[i];
                 final b = (c['balance'] as num?)?.toDouble() ?? 0;
                 return Card(
                   child: ListTile(
@@ -233,6 +253,7 @@ class _CustomerKhataScreenState extends State<CustomerKhataScreen> {
                 );
               },
             ),
-    ),
+    )),
+    ]),
   );
 }

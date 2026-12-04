@@ -6,6 +6,16 @@ namespace KhanBabaPos.Wpf.Services;
 
 public sealed class KhataService
 {
+    public async Task<int> GetCustomerCountAsync(CancellationToken ct=default)
+    {
+        var path=PosDatabasePath.Resolve(requireExisting:true);
+        await PosDatabaseSchemaVerifier.VerifyAsync(path,ct);
+        await using var db=await OpenAsync(path,true,ct);
+        await using var cmd=db.CreateCommand();
+        cmd.CommandText="SELECT COUNT(*) FROM parties WHERE type='customer';";
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct),CultureInfo.InvariantCulture);
+    }
+
     public async Task<IReadOnlyList<KhataCustomer>> GetCustomersAsync(string search="",CancellationToken ct=default)
     {
         var path=PosDatabasePath.Resolve(requireExisting:true);
@@ -13,15 +23,17 @@ public sealed class KhataService
         await using var db=await OpenAsync(path,true,ct);
         await using var cmd=db.CreateCommand();
         cmd.CommandText="""
-            SELECT id,name,COALESCE(phone,''),COALESCE(balance,0)
-            FROM parties WHERE type='customer' AND ($search='' OR name LIKE $like OR phone LIKE $like)
+            SELECT id,name,COALESCE(phone,''),COALESCE(balance,0),COALESCE(customer_type,'Khata')
+            FROM parties WHERE type='customer'
+              AND ($search='' OR name LIKE $like OR COALESCE(phone,'') LIKE $like)
             ORDER BY name COLLATE NOCASE;
             """;
-        cmd.Parameters.AddWithValue("$search",search.Trim());
-        cmd.Parameters.AddWithValue("$like","%"+search.Trim()+"%");
+        var term=search.Trim();
+        cmd.Parameters.AddWithValue("$search",term);
+        cmd.Parameters.AddWithValue("$like","%"+term+"%");
         await using var reader=await cmd.ExecuteReaderAsync(ct);
         var rows=new List<KhataCustomer>();
-        while(await reader.ReadAsync(ct))rows.Add(new KhataCustomer(reader.GetInt32(0),reader.GetString(1),reader.GetString(2),reader.GetDouble(3)));
+        while(await reader.ReadAsync(ct))rows.Add(new KhataCustomer(reader.GetInt32(0),reader.GetString(1),reader.GetString(2),reader.GetDouble(3),reader.IsDBNull(4)?"Khata":reader.GetString(4)));
         return rows;
     }
 
@@ -52,10 +64,10 @@ public sealed class KhataService
         await using var reader=await cmd.ExecuteReaderAsync(ct);
         var raw=new List<KhataEntry>();
         while(await reader.ReadAsync(ct))raw.Add(new KhataEntry(reader.GetInt32(0),reader.GetString(1),reader.GetString(2),reader.GetDouble(3),reader.GetString(4),0));
-        var movement=raw.Sum(x=>x.Type=="sale"?x.Amount:-x.Amount);
+        var movement=raw.Sum(x=>x.Type is "sale" or "manual_debit"?x.Amount:-x.Amount);
         var running=currentBalance-movement;
         var result=new List<KhataEntry>(raw.Count);
-        foreach(var row in raw){running+=row.Type=="sale"?row.Amount:-row.Amount;result.Add(row with{RunningBalance=running});}
+        foreach(var row in raw){running+=row.Type is "sale" or "manual_debit"?row.Amount:-row.Amount;result.Add(row with{RunningBalance=running});}
         result.Reverse();return result;
     }
 
@@ -160,17 +172,56 @@ public sealed class KhataService
         }catch{tx.Rollback();throw;}
     }
 
+    public async Task RecordManualEntryAsync(int partyId,double amount,string entryType,string note,CancellationToken ct=default)
+    {
+        AccessService.RequireCurrentAdmin();
+        if(!double.IsFinite(amount)||amount<=0)throw new InvalidOperationException("Amount zero se zyada hona chahiye.");
+        if(entryType is not ("manual_debit" or "manual_credit"))throw new InvalidOperationException("Khata entry type invalid hai.");
+        var path=PosDatabasePath.Resolve(requireExisting:true);
+        await PosDatabaseSchemaVerifier.VerifyAsync(path,ct);
+        await DatabaseSafetyService.EnsureVerifiedBackupAsync(path,ct);
+        await using var db=await OpenAsync(path,false,ct);
+        await using var tx=await db.BeginTransactionAsync(ct);
+        string? partySyncId;double balance;
+        await using(var lookup=db.CreateCommand()){
+            lookup.Transaction=(SqliteTransaction)tx;
+            lookup.CommandText="SELECT sync_id,COALESCE(balance,0) FROM parties WHERE id=$id AND type='customer' LIMIT 1;";
+            lookup.Parameters.AddWithValue("$id",partyId);
+            await using var reader=await lookup.ExecuteReaderAsync(ct);
+            if(!await reader.ReadAsync(ct))throw new InvalidOperationException("Customer not found.");
+            partySyncId=reader.IsDBNull(0)?null:reader.GetString(0);balance=reader.GetDouble(1);
+        }
+        if(entryType=="manual_credit"&&amount>balance+0.000001)
+            throw new InvalidOperationException("Credit amount outstanding balance se zyada nahi ho sakti.");
+        var next=entryType=="manual_debit"?balance+amount:balance-amount;
+        await using(var update=db.CreateCommand()){
+            update.Transaction=(SqliteTransaction)tx;update.CommandText="UPDATE parties SET balance=$balance WHERE id=$id;";
+            update.Parameters.AddWithValue("$balance",next);update.Parameters.AddWithValue("$id",partyId);
+            if(await update.ExecuteNonQueryAsync(ct)!=1)throw new InvalidOperationException("Customer balance update failed.");
+        }
+        await using(var entry=db.CreateCommand()){
+            entry.Transaction=(SqliteTransaction)tx;
+            entry.CommandText="INSERT INTO khata_transactions(party_id,party_sync_id,sync_id,type,amount,note,date) VALUES($party,$partySync,$sync,$type,$amount,$note,$date);";
+            entry.Parameters.AddWithValue("$party",partyId);entry.Parameters.AddWithValue("$partySync",(object?)partySyncId??DBNull.Value);
+            entry.Parameters.AddWithValue("$sync",NewSyncId());entry.Parameters.AddWithValue("$type",entryType);
+            entry.Parameters.AddWithValue("$amount",amount);entry.Parameters.AddWithValue("$note",note.Trim());
+            entry.Parameters.AddWithValue("$date",DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss",CultureInfo.InvariantCulture));
+            await entry.ExecuteNonQueryAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+    }
+
     private static string NewSyncId()=>$"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}";
     private static async Task<SqliteConnection> OpenAsync(string path,bool readOnly,CancellationToken ct){
         var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path,Mode=readOnly?SqliteOpenMode.ReadOnly:SqliteOpenMode.ReadWrite,Pooling=false}.ToString());
         await db.OpenAsync(ct);return db;
     }
 }
-public sealed record KhataCustomer(int Id,string Name,string Phone,double Balance);
+public sealed record KhataCustomer(int Id,string Name,string Phone,double Balance,string CustomerType="Khata");
 public sealed record KhataStatementLine(string EntryType,string Date,int BillId,string ProductName,int Quantity,string StockUnit,double Rate,double Amount,string PaymentType,string Note);
 public sealed record KhataEntry(int Id,string Date,string Type,double Amount,string Description,double RunningBalance)
 {
- public double Debit=>Type=="sale"?Amount:0;
- public double Credit=>Type=="sale"?0:Amount;
- public string TypeLabel=>Type switch{"sale"=>"Credit Sale","receipt"=>"Cash Receipt","return_adjustment"=>"Return Adjustment",_=>Type};
+ public double Debit=>Type is "sale" or "manual_debit"?Amount:0;
+ public double Credit=>Type is "sale" or "manual_debit"?0:Amount;
+ public string TypeLabel=>Type switch{"sale"=>"Debit / Khata Sale","manual_debit"=>"Manual Debit","manual_credit"=>"Manual Credit","receipt"=>"Cash Receipt","return_adjustment"=>"Return Adjustment",_=>Type};
 }
