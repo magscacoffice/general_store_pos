@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Data;
 using KhanBabaPos.Wpf.Services;
 
 namespace KhanBabaPos.Wpf;
@@ -79,7 +80,29 @@ public sealed class CustomerBillEntryWindow : Window
         var left = new DockPanel { Margin = new Thickness(0, 0, 8, 0) };
         _search.Height = 36; _search.Padding = new Thickness(8); _search.ToolTip = "Search item name or scan/type barcode";
         DockPanel.SetDock(_search, Dock.Top); left.Children.Add(_search);
-        _matches.DisplayMemberPath = nameof(ProductLookup.Name); _matches.Margin = new Thickness(0, 8, 0, 0);
+        var addNewProduct = new Button { Content = "Add New Inventory Item", Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        addNewProduct.Click += async (_, _) => { try { new InventoryWindow { Owner = this }.ShowDialog(); await SearchAsync(); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "Inventory", MessageBoxButton.OK, MessageBoxImage.Warning); } };
+        DockPanel.SetDock(addNewProduct, Dock.Top); left.Children.Add(addNewProduct);
+        _matches.Margin = new Thickness(0, 8, 0, 0);
+        var template = new DataTemplate();
+        var itemPanel = new FrameworkElementFactory(typeof(StackPanel));
+        itemPanel.SetValue(StackPanel.MarginProperty, new Thickness(4));
+        var productName = new FrameworkElementFactory(typeof(TextBlock));
+        productName.SetBinding(TextBlock.TextProperty, new Binding(nameof(ProductLookup.Name)));
+        productName.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+        itemPanel.AppendChild(productName);
+        var details = new FrameworkElementFactory(typeof(TextBlock));
+        details.SetValue(TextBlock.FontSizeProperty, 11d);
+        var detailsBinding = new MultiBinding { StringFormat = "Barcode: {0}  •  Stock: {1} {2}  •  Retail Rs. {3:N2}  •  Wholesale Rs. {4:N2}" };
+        detailsBinding.Bindings.Add(new Binding(nameof(ProductLookup.Barcode)));
+        detailsBinding.Bindings.Add(new Binding(nameof(ProductLookup.Quantity)));
+        detailsBinding.Bindings.Add(new Binding(nameof(ProductLookup.StockUnit)));
+        detailsBinding.Bindings.Add(new Binding(nameof(ProductLookup.Price)));
+        detailsBinding.Bindings.Add(new Binding(nameof(ProductLookup.WholesalePrice)));
+        details.SetBinding(TextBlock.TextProperty, detailsBinding);
+        itemPanel.AppendChild(details);
+        template.VisualTree = itemPanel;
+        _matches.ItemTemplate = template;
         left.Children.Add(_matches); Grid.SetColumn(left, 0); body.Children.Add(left);
 
         var right = new DockPanel { Margin = new Thickness(8, 0, 0, 0) };
