@@ -386,3 +386,12 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [ ] WPF Release build and all regression tests must pass on GitHub Actions before merging. Verify unknown-product add with Admin/non-Admin, duplicate barcode rejection, stock-zero handling, 5% floor, rate editing, arrow-key navigation, pending bill cycling and draft preservation on a disposable schema-v18 database.
 - [ ] Owner must verify scanner keyboard-wedge behaviour, cart editing and pending bill navigation on the actual Windows cashier PC. CI is not a substitute for real-device acceptance.
 - [ ] Do not generate Windows ZIP/installer/APK artifacts for this code-validation PR; create requested real-device test artifacts only after the owner authorizes the build.
+
+
+## Windows Desktop OAuth credential clarification — 2026-12-13
+
+- [x] Reconciled the current WPF OAuth implementation with Google's installed/Desktop-app guidance: the configured Desktop OAuth client is a **public native-app client**. Its client credential may be distributed with the desktop application and must not be represented as a confidential Web application secret.
+- [x] Keep the matching Desktop client credential in GitHub Actions secret `GOOGLE_WINDOWS_CLIENT_SECRET` so it stays out of source control and workflow logs. The packaging workflow includes it in the Windows app because the current Google token-exchange implementation sends it. This GitHub secret protects repository/source hygiene; it does **not** make the value confidential after distribution.
+- [x] Keep Authorization Code + PKCE (S256), loopback callback/state validation, and current-user DPAPI encryption for refresh-token storage. Do not remove the token-exchange client credential without a verified alternative supported by Google's endpoint; secret-less PKCE can fail with `client_secret is missing` for Google Desktop clients.
+- [ ] Confirm the repository Actions secret is present by running the Windows package workflow only when a Windows test artifact is explicitly requested. GitHub's secret value/list is not readable through the connected repository integration.
+- [ ] Validate actual Google consent, refresh-token renewal and Android↔Windows Drive round-trip on disposable database copies. CI cannot verify the user's OAuth secret or live Google consent.
