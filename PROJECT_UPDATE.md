@@ -395,3 +395,12 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] Keep Authorization Code + PKCE (S256), loopback callback/state validation, and current-user DPAPI encryption for refresh-token storage. Do not remove the token-exchange client credential without a verified alternative supported by Google's endpoint; secret-less PKCE can fail with `client_secret is missing` for Google Desktop clients.
 - [ ] Confirm the repository Actions secret is present by running the Windows package workflow only when a Windows test artifact is explicitly requested. GitHub's secret value/list is not readable through the connected repository integration.
 - [ ] Validate actual Google consent, refresh-token renewal and Android↔Windows Drive round-trip on disposable database copies. CI cannot verify the user's OAuth secret or live Google consent.
+
+
+## Owner-approved Windows self-signed code-signing test (2026-12-13)
+
+- [x] Owner created a self-signed Code Signing certificate for `CN=Khan Baba POS` in the current Windows user's Personal certificate store. The owner supplied its thumbprint separately; the thumbprint is configured as the repository Actions variable `WINDOWS_CODESIGN_THUMBPRINT`.
+- [x] Owner confirmed the Actions secrets `WINDOWS_CODESIGN_PFX_BASE64` and `WINDOWS_CODESIGN_PFX_PASSWORD` and the thumbprint variable have been added. Secret values must never be committed or printed.
+- [x] Updated the manual WPF test-package workflow to import the PFX only on the ephemeral Windows runner, verify its thumbprint, sign the published `KhanBabaPos.Wpf.exe` with SHA-256 Authenticode and an RFC 3161 timestamp, and verify the embedded signer thumbprint before packaging.
+- [ ] Run the workflow and confirm signing/build succeeds; inspect the downloaded EXE with `Get-AuthenticodeSignature` on the owner's PC.
+- [ ] This is a self-signed internal-test certificate, not a CA-trusted production certificate. Other PCs/users must separately trust the matching public certificate in their user trust stores; SmartScreen warnings/reputation are not eliminated. Do not mark the production updater signing gate complete from this test.
