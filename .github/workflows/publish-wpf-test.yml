@@ -29,6 +29,50 @@ jobs:
       - name: Publish portable Windows x64 test app
         run: dotnet publish desktop-wpf/KhanBabaPos.Wpf.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output artifacts/KhanBabaPOS-Windows-Test
 
+      - name: Sign Windows executable with owner-provided certificate
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_PFX_BASE64: ${{ secrets.WINDOWS_CODESIGN_PFX_BASE64 }}
+          WINDOWS_CODESIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PFX_PASSWORD }}
+          WINDOWS_CODESIGN_THUMBPRINT: ${{ vars.WINDOWS_CODESIGN_THUMBPRINT }}
+        run: |
+          foreach ($name in @("WINDOWS_CODESIGN_PFX_BASE64", "WINDOWS_CODESIGN_PFX_PASSWORD", "WINDOWS_CODESIGN_THUMBPRINT")) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Required code-signing secret/variable is missing: $name"
+            }
+          }
+
+          $expectedThumbprint = $env:WINDOWS_CODESIGN_THUMBPRINT.Replace(" ", "").ToUpperInvariant()
+          $pfxPath = Join-Path $env:RUNNER_TEMP "khan-baba-pos-codesign.pfx"
+          $pfxBytes = [Convert]::FromBase64String($env:WINDOWS_CODESIGN_PFX_BASE64)
+          [IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+
+          $securePassword = ConvertTo-SecureString $env:WINDOWS_CODESIGN_PFX_PASSWORD -AsPlainText -Force
+          $certificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation "Cert:\CurrentUser\My" -Password $securePassword
+          if (-not $certificate) { throw "The code-signing PFX could not be imported." }
+          if ($certificate.Thumbprint.ToUpperInvariant() -ne $expectedThumbprint) {
+            throw "The imported PFX certificate thumbprint does not match WINDOWS_CODESIGN_THUMBPRINT."
+          }
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "Windows SDK signtool.exe was not found on the runner." }
+
+          $exePath = (Resolve-Path "artifacts/KhanBabaPOS-Windows-Test/KhanBabaPos.Wpf.exe").Path
+          & $signtool sign /fd SHA256 /f $pfxPath /p $env:WINDOWS_CODESIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $exePath
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed to sign the Windows executable (exit $LASTEXITCODE)." }
+
+          $signature = Get-AuthenticodeSignature -FilePath $exePath
+          if (-not $signature.SignerCertificate) { throw "The published EXE has no Authenticode signer certificate." }
+          if ($signature.SignerCertificate.Thumbprint.ToUpperInvariant() -ne $expectedThumbprint) {
+            throw "The EXE signer thumbprint does not match the configured certificate."
+          }
+          if ($signature.Status -eq "NotSigned") { throw "Authenticode reports that the EXE is not signed." }
+
+          Write-Host "Signed EXE verified. Signature status: $($signature.Status); signer: $expectedThumbprint"
+          Remove-Item -LiteralPath $pfxPath -Force
+
       - name: Add OAuth client configuration
         shell: pwsh
         env:
@@ -45,7 +89,10 @@ jobs:
           =========================================
 
           This is a PORTABLE TEST BUILD from the WPF migration branch.
-          It is not a production release and has not passed owner hardware acceptance.
+          The main executable is Authenticode-signed with an owner-created SELF-SIGNED certificate.
+          Windows will not automatically trust this publisher on other PCs; install/trust the matching
+          certificate for the current Windows user before expecting the publisher to appear as trusted.
+          SmartScreen reputation warnings may still appear. This is not a CA-issued production signature.
 
           QUICK START
           1. Extract the complete ZIP to a normal writable folder (do not run from inside the ZIP).
@@ -61,13 +108,13 @@ jobs:
           - Do not treat this build as a production-ready installer.
           '@ | Set-Content artifacts/KhanBabaPOS-Windows-Test/TEST-INSTRUCTIONS.txt
 
-      - name: Package portable test build
+      - name: Package portable Windows x64 test build
         run: Compress-Archive -Path artifacts/KhanBabaPOS-Windows-Test/* -DestinationPath artifacts/KhanBabaPOS-Windows-Test.zip -Force
 
       - name: Upload test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KhanBabaPOS-Windows-Test-win-x64
+          name: KhanBabaPOS-Windows-Test-win-x64-Signed
           path: artifacts/KhanBabaPOS-Windows-Test.zip
           if-no-files-found: error
           retention-days: 30
