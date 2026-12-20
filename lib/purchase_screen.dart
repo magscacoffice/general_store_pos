@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'db_helper.dart';
 import 'supplier_invoice_capture_screen.dart';
+import 'motion/motion_widgets.dart';
 
 class PurchaseScreen extends StatefulWidget {
   const PurchaseScreen({super.key});
@@ -174,12 +175,15 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                 const SizedBox(height: 12),
                 TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Unit purchase cost (Rs.)')),
                 const SizedBox(height: 12),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  value: updateSalePrice,
-                  onChanged: busy ? null : (value) => setState(() => updateSalePrice = value ?? false),
-                  title: const Text('Is purchase ke sath retail sale price bhi update karein'),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Is purchase ke sath retail sale price bhi update karein')),
+                    ToggleSquashSwitch(
+                      value: updateSalePrice,
+                      enabled: !busy,
+                      onChanged: (value) => setState(() => updateSalePrice = value),
+                    ),
+                  ],
                 ),
                 if (updateSalePrice) ...[
                   TextField(controller: salePrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'New retail sale price (Rs.)')),
