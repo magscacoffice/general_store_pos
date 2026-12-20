@@ -78,12 +78,16 @@ public static class MotionBehaviors
             content.Children.Add(new TextBlock { Text = "Working…", HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
             content.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 104, Height = 4, Margin = new Thickness(0, 3, 0, 0) });
             button.Content = content;
-            button.MinWidth = Math.Max(button.ActualWidth, 120);
+            if (ReducedMotion) button.MinWidth = Math.Max(button.ActualWidth, 120);
+            else button.BeginAnimation(FrameworkElement.MinWidthProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(Math.Max(button.ActualWidth, 120), MotionSpecs.Standard)
+                { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
             button.IsEnabled = false;
         }
         else if (state.Captured)
         {
             button.Content = state.Content;
+            button.BeginAnimation(FrameworkElement.MinWidthProperty, null);
             button.MinWidth = state.MinWidth;
             button.IsEnabled = state.IsEnabled;
             state.Captured = false;
