@@ -352,7 +352,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   itemCount: _visibleProducts.length,
                   itemBuilder: (context, index) {
                     final item = _visibleProducts[index];
-                    return Card(
+                    return StaggeredReveal(index: index, child: Card(
                       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       child: ListTile(
                         title: Text(item['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -368,7 +368,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           },
                         ),
                       ),
-                    );
+                    ));
                   },
                         ),
                       ),
