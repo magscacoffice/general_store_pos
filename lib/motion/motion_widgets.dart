@@ -61,7 +61,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
 }
 
 class MagneticButton extends StatefulWidget {
-  const MagneticButton({super.key, required this.onPressed, required this.child});
+  const MagneticButton({super.key, required this.onPressed, required this.child, this.style});
   final VoidCallback? onPressed;
   final Widget child;
   final ButtonStyle? style;
