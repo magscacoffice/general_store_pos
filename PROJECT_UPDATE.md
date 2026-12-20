@@ -418,7 +418,7 @@ Implementation notes:
 - Preserve SQLite schema v18, sale posting, inventory/stock calculations, and existing Android/WPF platform boundaries.
 ## UI Motion System Upgrade — Client Prompt — 2026-12-20
 
-**Status: Implementation added; automated validation and owner on-site acceptance pending.** Preserve this client brief as the source of truth; implement reusable, cashier-safe motion primitives for both Flutter Android and C#/.NET WPF Windows. Do not replace the requested interactions with generic instant swaps or default fades.
+**Status: Implementation added; Android and Windows platform validation passed. POS sync/invoice regression and owner on-site acceptance remain pending.** Preserve this client brief as the source of truth; implement reusable, cashier-safe motion primitives for both Flutter Android and C#/.NET WPF Windows. Do not replace the requested interactions with generic instant swaps or default fades.
 
 You are upgrading the UI motion system for the **Khan Baba General Store POS** application (target both **Flutter** for Android and **C# / .NET WPF** for Windows desktop, supporting keyboard/barcode-scanner-first checkout, Firebase auth/sync, and 80mm thermal receipt workflows). Implement the exact 10 high-craft micro-interactions and transitions below—do NOT replace them with generic instant swaps or default fades:
 
@@ -459,8 +459,11 @@ Implementation tracking:
 - [x] Search Expand implemented for Android inventory search. Windows barcode scanner input intentionally remains permanently visible/focused rather than collapsing, preserving scanner-first checkout.
 - [x] Velocity Tilt Slider and Liquid Heart implemented as reusable Flutter widgets. Current POS screens do not contain discount/tax/margin sliders or favorite/pinned-item data, so these are not wired to invented controls.
 - [x] Integrated only where corresponding controls already exist; no new destructive actions, sliders, favorites, settings toggles or tab pages were fabricated.
-- [ ] Verify scan focus, Enter/F2 shortcuts, checkout latency, print triggering, reduced-motion behaviour, and both platform builds/tests.
-- [ ] Record final CI evidence below. Physical-device/peripheral acceptance remains a separate owner check.
+- [x] Flutter analyzer and all 33 Flutter tests passed: GitHub Actions run `50651403927`.
+- [x] WPF Release build and all 126 regression tests passed: GitHub Actions runs `50651191446` and `50651191555`.
+- [ ] POS sync and invoice-conversion regression workflow is still running: `50651403913`.
+- [ ] Owner on-site check remains required for scanner focus, Enter/F2 shortcuts, checkout latency, reduced-motion behaviour and real BC86-AC thermal output. Physical-device/peripheral acceptance remains a separate owner check.
+- [x] CI evidence recorded below. No APK, Windows ZIP, installer or release artifact was manually generated.
 
 ### UI Motion implementation notes — 2026-12-20
 
