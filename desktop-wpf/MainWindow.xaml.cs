@@ -1107,6 +1107,8 @@ public partial class MainWindow : Window
             }
 
             _checkoutInProgress = true;
+            MotionBehaviors.SetIsProgressActive(SaveAndPrintButton, true);
+            MotionBehaviors.SetIsProgressActive(CheckoutButton, true);
             RefreshTotals();
             var request = new SaleCheckoutRequest(
                 CartLines.Select(x => new SaleLineInput(x.Barcode, x.Quantity, x.Price)).ToList(),
@@ -1209,6 +1211,8 @@ public partial class MainWindow : Window
         }
         finally
         {
+            MotionBehaviors.SetIsProgressActive(SaveAndPrintButton, false);
+            MotionBehaviors.SetIsProgressActive(CheckoutButton, false);
             _checkoutInProgress = false;
             RefreshTotals();
             FocusScanner();
