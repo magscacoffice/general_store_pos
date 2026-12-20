@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'db_helper.dart';
+import 'motion/motion_widgets.dart';
 
 class SalesReportScreen extends StatefulWidget {
   const SalesReportScreen({super.key});
@@ -217,22 +218,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
           Row(
             children: [
               Expanded(child: Text('Sales Performance', style: Theme.of(context).textTheme.titleLarge)),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'Daily', label: Text('Daily')),
-                  ButtonSegment(value: 'Monthly', label: Text('Monthly')),
-                  ButtonSegment(value: 'Yearly', label: Text('Yearly')),
-                  ButtonSegment(value: 'Custom', label: Text('Date Range')),
-                ],
-                selected: {_period},
-                onSelectionChanged: (selection) {
-                  if (selection.first == 'Custom') {
-                    _chooseCustomRange();
-                  } else {
-                    setState(() => _period = selection.first);
-                  }
-                },
-              ),
+              SizedBox(width: 360, child: _buildPeriodPill()),
               const SizedBox(width: 8),
               IconButton(tooltip: 'Refresh', onPressed: _loadSales, icon: const Icon(Icons.refresh)),
             ],
@@ -366,6 +352,23 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     );
   }
 
+  Widget _buildPeriodPill() {
+    const values = ['Daily', 'Monthly', 'Yearly', 'Custom'];
+    const labels = ['Daily', 'Monthly', 'Yearly', 'Date Range'];
+    final selected = values.indexOf(_period).clamp(0, values.length - 1).toInt();
+    return TabPillGlide(
+      labels: labels,
+      selectedIndex: selected,
+      onSelected: (index) {
+        if (index == 3) {
+          _chooseCustomRange();
+        } else {
+          setState(() => _period = values[index]);
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final sales = _filteredSales;
@@ -395,22 +398,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'Daily', label: Text('Daily')),
-                      ButtonSegment(value: 'Monthly', label: Text('Monthly')),
-                      ButtonSegment(value: 'Yearly', label: Text('Yearly')),
-                      ButtonSegment(value: 'Custom', label: Text('Date Range')),
-                    ],
-                    selected: {_period},
-                    onSelectionChanged: (selection) {
-                      if (selection.first == 'Custom') {
-                        _chooseCustomRange();
-                      } else {
-                        setState(() => _period = selection.first);
-                      }
-                    },
-                  ),
+                  SizedBox(width: double.infinity, child: _buildPeriodPill()),
                   const SizedBox(height: 16),
                   Card(
                     color: Colors.teal.shade50,
