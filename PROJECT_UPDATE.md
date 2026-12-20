@@ -398,15 +398,16 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 
 ## Client Feedback & Pending Fixes — 2026-12-20
 
-The following owner-reported items are recorded before implementation. Keep each fix modular and update its status only after the relevant source change and automated verification.
+The following owner-reported items were recorded before implementation. Source implementation and automated/on-site verification are tracked separately below.
 
 - [x] **Implemented — Bill printing flow / No button:** Root cause in WPF was an ambiguous native Yes/No/Cancel prompt: **No** meant “Save as New Bill”, which then correctly continued into the print action, but the generic No label did not describe that operation. Replaced it with explicit **Update Existing / Save as New Bill / Cancel** actions. For the saved preferred Black Copper BC-86AC / BC86-AC queue, Save & Print now routes through RAW ESC/POS bytes; other Windows queues retain the Windows driver dialog. BC86-AC availability and print errors are surfaced instead of silently falling back.
 - [x] **Implemented — Quick rate and quantity editing:** Android cart now has direct quantity −/+ controls and an Edit Rate action with numeric validation and purchase-cost floor. Windows cart now has visible quantity −/+ controls, editable rate with immediate source update, and existing keyboard cell navigation. Line totals update from the cart-line model.
-- [x] **Implemented — Hide barcode beside item name in scan/cart list:** Removed barcode text from Android scanner's last-scanned and product-search rows, and from the WPF cart and product suggestion rows. Barcode remains in the underlying cart/sale data and continues to drive exact lookup, stock checks, and posting. Receipt content is unchanged.
+- [x] **Implemented — Hide barcode beside item name in scan/cart list:** Removed barcode text from Android scanner's last-scanned, product-search and New Sale product-picker rows, and from the WPF cart and product suggestion rows. Barcode remains in the underlying cart/sale data and continues to drive exact lookup, stock checks, and posting. Receipt content is unchanged.
 - [ ] **Pending On-Site Review:** Minor UI/workflow observations remain reserved for owner verification on the actual store PC and Android device. Record each concrete observation here before changing behaviour.
 
 Verification status:
 - [x] Added WPF regression coverage for BC-86AC/BC86-AC ESC/POS printer detection and cart rate/quantity recalculation, purchase-cost floor, and stock cap.
+- [x] Added a pull-request trigger to the Flutter POS sync/invoice test workflow so source validation can run without generating an APK artifact.
 - [ ] Run Android analyzer/tests and WPF Release build/tests on GitHub Actions; resolve any failures before merge.
 - [ ] On the BC-86AC printer, verify real thermal output, paper width, cutter, and no duplicate print; verify other Windows printers still use the driver dialog.
 - [ ] Owner acceptance: test recalled bill actions (Update Existing / Save as New Bill / Cancel), rate edits, quantity buttons and keyboard shortcuts on real devices.
