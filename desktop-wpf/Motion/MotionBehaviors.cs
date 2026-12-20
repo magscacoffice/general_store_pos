@@ -98,7 +98,9 @@ public static class MotionBehaviors
     {
         var state = States.GetValue(button, _ => new ButtonState());
         state.Owner = button;
-        if (!ReferenceEquals(button.RenderTransform, state.Translation))
+        var alreadyAttached = ReferenceEquals(button.RenderTransform, state.Translation) ||
+            button.RenderTransform is TransformGroup current && current.Children.Contains(state.Translation);
+        if (!alreadyAttached)
         {
             if (button.RenderTransform is Transform existing && existing != Transform.Identity)
             {
