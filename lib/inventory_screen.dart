@@ -329,6 +329,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
       ),
       body: SkeletonHandoff(
         loading: _isLoading,
+        placeholder: Column(children: [
+          Container(height: 42, margin: const EdgeInsets.fromLTRB(12, 8, 12, 4), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))),
+          Expanded(child: ListView.builder(itemCount: 6, itemBuilder: (_, __) => Container(
+            height: 62, margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+          ))),
+        ]),
         child: _visibleProducts.isEmpty
                   ? const Center(child: Text('No products found. Add some!'))
                   : Column(
