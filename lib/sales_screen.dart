@@ -7,6 +7,7 @@ import 'db_helper.dart';
 import 'sale_price_calculator.dart';
 import 'scanner_screen.dart';
 import 'printer_screen.dart';
+import 'motion/motion_widgets.dart';
 
 class SalesScreen extends StatefulWidget {
   final bool embeddedInDashboard;
@@ -1157,9 +1158,13 @@ class SalesScreenState extends State<SalesScreen> {
                       Text('${item['quantity']}', style: const TextStyle(fontWeight: FontWeight.bold)),
                       IconButton(tooltip: 'Increase quantity', icon: const Icon(Icons.add_circle_outline), onPressed: () => _adjustCartQuantity(index, 1)),
                       IconButton(tooltip: 'Edit rate', icon: const Icon(Icons.edit_outlined, color: Colors.teal), onPressed: () => _editRate(index)),
-                      IconButton(tooltip: 'Remove item', icon: const Icon(Icons.delete, color: Colors.red), onPressed: () {
-                        setState(() => cart.removeAt(index));
-                      }),
+                      HoldToConfirmButton(
+                        label: 'Remove',
+                        color: Colors.red,
+                        onConfirmed: () {
+                          if (mounted && index < cart.length) setState(() => cart.removeAt(index));
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -1207,20 +1212,21 @@ class SalesScreenState extends State<SalesScreen> {
                             ),
                           ],
                         ),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
+                        MagneticButton(
+                          onPressed: cart.isEmpty || isCheckingOut ? null : _checkout,
+                          style: FilledButton.styleFrom(
                             backgroundColor: Colors.teal,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 16,
-                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                           ),
-                          onPressed: cart.isEmpty || isCheckingOut ? null : _checkout,
-                          icon: isCheckingOut
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.print),
-                          label: Text(isCheckingOut ? 'Saving...' : 'Checkout / Print'),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (isCheckingOut)
+                              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            else
+                              const Icon(Icons.print),
+                            const SizedBox(width: 7),
+                            Text(isCheckingOut ? 'Saving...' : 'Checkout / Print'),
+                          ]),
                         ),
                       ],
                     ),
