@@ -451,7 +451,7 @@ Architecture & Engineering Requirements:
 Implementation tracking:
 - [x] Motion tokens and reduced-motion/low-end-device policy added for Flutter and WPF.
 - [x] Toggle Squash implemented on the Android purchase retail-price option and WPF inventory/purchase checkboxes. Tab Pill Glide implemented on Android Sales Report period filters and WPF Customers/Suppliers tabs.
-- [x] Hold to Confirm implemented on Android cart-item removal and inventory product deletion, and Windows remove-selected/clear-bill actions.
+- [x] Hold to Confirm implemented on Android cart-item removal and inventory product deletion, and Windows remove-selected, clear-bill and inventory product-delete actions.
 - [x] Magnetic Button implemented on Android Checkout / Print and as a low-travel hover behaviour for Windows buttons.
 - [x] Skeleton Handoff with shimmer, geometry-matched inventory placeholders, cross-fade and staggered row reveal implemented for Android inventory; WPF Inventory uses a pulsing skeleton overlay during its initial catalog load.
 - [x] Button to Progress implemented for Android manual sync (estimated fill capped before completion, 100% success, retry state/error rollback) and Windows Save & Print / Save Only buttons (inline indeterminate progress, restored on success or error).
@@ -476,7 +476,7 @@ Implementation tracking:
 ### Placement checklist — where each transition fits
 
 1. **Toggle Squash:** Android Purchase → “Update retail sale price too”; Windows Inventory → “Show inactive” and Purchases → “Update retail sale price too”. Reuse for future GST/offline/sync toggles.
-2. **Hold to Confirm:** Android cart item Remove and Inventory product Delete; Windows Remove selected and Clear bill. Keep the 1.05-second hold safety guard.
+2. **Hold to Confirm:** Android cart item Remove and Inventory product Delete; Windows Remove selected, Clear bill and Inventory product Delete. Keep the 1.05-second hold safety guard.
 3. **Magnetic Button:** Android Checkout / Print CTA; Windows cashier buttons, especially Save & Print and Save Only.
 4. **Tab Pill Glide:** Android Sales Reports Daily / Monthly / Yearly / Date Range; Windows Parties Customers / Suppliers tabs.
 5. **Skeleton Handoff:** Android Inventory product catalog and Windows Inventory initial catalog load. Reuse for future stock/report/sync loading surfaces.
