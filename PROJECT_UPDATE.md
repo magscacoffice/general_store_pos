@@ -395,3 +395,18 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] Keep Authorization Code + PKCE (S256), loopback callback/state validation, and current-user DPAPI encryption for refresh-token storage. Do not remove the token-exchange client credential without a verified alternative supported by Google's endpoint; secret-less PKCE can fail with `client_secret is missing` for Google Desktop clients.
 - [ ] Confirm the repository Actions secret is present by running the Windows package workflow only when a Windows test artifact is explicitly requested. GitHub's secret value/list is not readable through the connected repository integration.
 - [ ] Validate actual Google consent, refresh-token renewal and Android↔Windows Drive round-trip on disposable database copies. CI cannot verify the user's OAuth secret or live Google consent.
+
+## Client Feedback & Pending Fixes — 2026-12-20
+
+The following owner-reported items are recorded before implementation. Keep each fix modular and update its status only after the relevant source change and automated verification.
+
+- [ ] **Pending — Bill printing flow / No button:** Trace the confirmation dialog's Yes/No command routing and the Windows thermal receipt pipeline, including BC86-AC and ESC/POS handling. Ensure No performs the intended cancel/return action and does not trigger a different option; verify preview/print and error handling.
+- [ ] **Pending — Quick rate and quantity editing:** Audit Android Flutter and Windows WPF cart line-item editing. Make rate and piece/quantity adjustments directly from the cart, with reliable focus, keyboard/tap controls, validation, and immediate line-total recalculation.
+- [ ] **Pending — Hide barcode beside item name in scan/cart list:** Hide barcode text from cart/scan-list presentation for both scanner-originated and manually entered codes, without changing barcode lookup, stock matching, or stored sale-item data. Printed bill behavior must remain unchanged.
+- [ ] **Pending — On-site review:** Reserve a separate follow-up section for minor UI/workflow observations that can only be confirmed on the owner's store device. Do not guess at unspecified changes.
+
+Implementation notes:
+- Keep printing confirmation/transport, cart editing, and product-row presentation in separate components/services so each can be adjusted independently.
+- Preserve SQLite schema v18, sale posting, inventory/stock calculations, and existing Android/WPF platform boundaries.
+- After each fix, replace its Pending status with the actual implementation/test status and record changed files and test evidence.
+- Do not create release artifacts until explicitly requested.
