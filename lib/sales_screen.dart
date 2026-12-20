@@ -342,7 +342,7 @@ class SalesScreenState extends State<SalesScreen> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   subtitle: Text(
-                                    'Barcode: ${product['barcode'] ?? '—'}  |  Stock: $stock ${product['stock_unit'] ?? 'pcs'}  |  Rate: Rs. ${_salePriceForProduct(product)}',
+                                    'Stock: $stock ${product['stock_unit'] ?? 'pcs'}  |  Rate: Rs. ${_salePriceForProduct(product)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -756,52 +756,6 @@ class SalesScreenState extends State<SalesScreen> {
       return;
     }
     setState(() => cart[index]['quantity'] = current + 1);
-  }
-
-  Future<void> _editQuantity(int index) async {
-    final currentQuantity = (cart[index]['quantity'] as num?)?.toInt() ?? 1;
-    final controller = TextEditingController(text: currentQuantity.toString());
-    try {
-      final updatedQuantity = await showDialog<int>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('Quantity: ' + cart[index]['name'].toString()),
-          content: TextField(
-            controller: controller, autofocus: true, keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Final quantity', helperText: 'Bill review mein quantity set karein.'),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                final value = int.tryParse(controller.text.trim());
-                if (value == null || value <= 0) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('Quantity zero se zyada honi chahiye.')));
-                  return;
-                }
-                Navigator.pop(dialogContext, value);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      );
-      if (updatedQuantity != null && mounted) {
-        final products = await DBHelper.getProducts();
-        final barcode = cart[index]['barcode']?.toString();
-        final matchingProducts = products.where((p) => p['barcode']?.toString() == barcode).toList();
-        final availableStock = matchingProducts.isEmpty ? 0 : (matchingProducts.first['quantity'] as num?)?.toInt() ?? 0;
-        final stockUnit = matchingProducts.isEmpty ? 'pcs' : (matchingProducts.first['stock_unit']?.toString() ?? 'pcs');
-        if (updatedQuantity > availableStock) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Available stock sirf $availableStock $stockUnit hai.')));
-          return;
-        }
-        setState(() => cart[index]['quantity'] = updatedQuantity);
-
-      }
-    } finally {
-      controller.dispose();
-    }
   }
 
   double get subTotal => cart.fold(0.0, (sum, item) {
