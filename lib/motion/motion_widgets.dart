@@ -16,12 +16,13 @@ abstract final class MotionSpecs {
 }
 
 class ToggleSquashSwitch extends StatelessWidget {
-  const ToggleSquashSwitch({super.key, required this.value, required this.onChanged});
+  const ToggleSquashSwitch({super.key, required this.value, required this.onChanged, this.enabled = true});
   final bool value;
   final ValueChanged<bool> onChanged;
+  final bool enabled;
   @override
   Widget build(BuildContext c) => GestureDetector(
-    onTap: () => onChanged(!value),
+    onTap: enabled ? () => onChanged(!value) : null,
     child: AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.standard),
       width: 48, height: 28, padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: value ? Colors.teal : Colors.blueGrey.shade200, borderRadius: BorderRadius.circular(20)),
