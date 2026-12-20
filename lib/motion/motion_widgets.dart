@@ -66,7 +66,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
         face,
         Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Align(alignment: Alignment.centerLeft,
           child: FractionallySizedBox(widthFactor: progress, child: ColoredBox(color: widget.color.withValues(alpha: .22))))))
-      ]);
+      ]));
     }));
 }
 
@@ -175,29 +175,71 @@ class SkeletonHandoff extends StatefulWidget {
   State<SkeletonHandoff> createState() => _SkeletonHandoffState();
 }
 class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProviderStateMixin {
-  late final AnimationController _shine = AnimationController(vsync: this, duration: const Duration(milliseconds: 1250))..repeat();
+  late final AnimationController _shine = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1250),
+  )..repeat();
+
   @override
   void dispose() { _shine.dispose(); super.dispose(); }
+
   @override
-  Widget build(BuildContext c) {
-    if (MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(c)) { _shine.stop(); } else if (!_shine.isAnimating) { _shine.repeat(); }
-    return AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.standard),
-    switchInCurve: Curves.easeOutCubic, child: widget.loading
-      ? AnimatedBuilder(key: const ValueKey('skeleton'), animation: _shine, builder: (_, __) => ShaderMask(
-          blendMode: BlendMode.srcATop, shaderCallback: (r) => LinearGradient(
-            begin: Alignment(-1 + 2 * _shine.value, 0), end: Alignment(-.3 + 2 * _shine.value, 0),
-            colors: [Colors.grey.shade300, Colors.grey.shade100, Colors.grey.shade300]).createShader(r),
-          child: widget.placeholder ?? Column(children: List.generate(4, (_) => Container(height: 46, margin: const EdgeInsets.symmetric(vertical: 4),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))))))
-      : TweenAnimationBuilder<double>(
-          key: const ValueKey('loaded'), tween: Tween(begin: 0, end: 1),
-          duration: MotionSpecs.duration(c, MotionSpecs.standard), curve: Curves.easeOutCubic,
-          builder: (context, value, child) => Opacity(opacity: value,
-            child: Transform.translate(offset: Offset(0, (1 - value) * 5), child: child)),
-          child: widget.child));
+  Widget build(BuildContext context) {
+    final reduced = MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(context);
+    if (reduced) {
+      _shine.stop();
+    } else if (!_shine.isAnimating) {
+      _shine.repeat();
+    }
+
+    final skeleton = widget.placeholder ?? Column(
+      children: List.generate(4, (_) => Container(
+        height: 46,
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(6),
+        ),
+      )),
+    );
+
+    final loadingView = AnimatedBuilder(
+      key: const ValueKey('skeleton'),
+      animation: _shine,
+      builder: (context, _) {
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (rect) => LinearGradient(
+            begin: Alignment(-1 + 2 * _shine.value, 0),
+            end: Alignment(-.3 + 2 * _shine.value, 0),
+            colors: [Colors.grey.shade300, Colors.grey.shade100, Colors.grey.shade300],
+          ).createShader(rect),
+          child: skeleton,
+        );
+      },
+    );
+
+    final loadedView = TweenAnimationBuilder<double>(
+      key: const ValueKey('loaded'),
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: MotionSpecs.duration(context, MotionSpecs.standard),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 5),
+          child: child,
+        ),
+      ),
+      child: widget.child,
+    );
+
+    return AnimatedSwitcher(
+      duration: MotionSpecs.duration(context, MotionSpecs.standard),
+      switchInCurve: Curves.easeOutCubic,
+      child: widget.loading ? loadingView : loadedView,
+    );
   }
 }
-
 
 class StaggeredReveal extends StatefulWidget {
   const StaggeredReveal({super.key, required this.index, required this.child});
