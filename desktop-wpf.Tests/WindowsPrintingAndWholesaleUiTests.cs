@@ -32,11 +32,11 @@ public sealed class WindowsPrintingAndWholesaleUiTests
     {
         var line = new CartLine("Test item", "123", 120, 2, 100, "pcs", 3);
         line.Price = 90;
-        Assert.Equal(100, line.Price);
-        Assert.Equal(200, line.LineTotal);
+        Assert.Equal(105, line.Price);
+        Assert.Equal(210, line.LineTotal);
 
         line.Quantity = 3;
-        Assert.Equal(300, line.LineTotal);
+        Assert.Equal(315, line.LineTotal);
         line.Quantity = 4;
         Assert.Equal(3, line.Quantity);
     }
