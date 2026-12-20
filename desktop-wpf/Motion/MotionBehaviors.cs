@@ -144,6 +144,35 @@ public static class MotionBehaviors
         return scale;
     }
 
+    public static readonly DependencyProperty IsSkeletonLoadingProperty =
+        DependencyProperty.RegisterAttached("IsSkeletonLoading", typeof(bool), typeof(MotionBehaviors),
+            new PropertyMetadata(false, OnSkeletonLoadingChanged));
+
+    public static void SetIsSkeletonLoading(DependencyObject element, bool value) => element.SetValue(IsSkeletonLoadingProperty, value);
+    public static bool GetIsSkeletonLoading(DependencyObject element) => (bool)element.GetValue(IsSkeletonLoadingProperty);
+
+    private static void OnSkeletonLoadingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not FrameworkElement element) return;
+        if ((bool)e.NewValue)
+        {
+            element.Visibility = Visibility.Visible;
+            if (!ReducedMotion)
+            {
+                element.BeginAnimation(UIElement.OpacityProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(.62, 1, TimeSpan.FromMilliseconds(720))
+                    { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
+            }
+            else element.Opacity = 1;
+        }
+        else
+        {
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Opacity = 1;
+            element.Visibility = Visibility.Collapsed;
+        }
+    }
+
     public static readonly DependencyProperty IsProgressActiveProperty =
         DependencyProperty.RegisterAttached("IsProgressActive", typeof(bool), typeof(MotionBehaviors),
             new PropertyMetadata(false, OnProgressChanged));
