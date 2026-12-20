@@ -17,6 +17,15 @@ public sealed class WindowsPrintingAndWholesaleUiTests
             MainWindow.SaleTypeOptions.Select(x => x.Value));
     }
 
+    [Fact]
+    public void MotionTokensKeepCashierTransitionsShortAndHoldConfirmWithinRequestedWindow()
+    {
+        Assert.Equal(120, MotionSpecs.Quick.TotalMilliseconds);
+        Assert.Equal(220, MotionSpecs.Standard.TotalMilliseconds);
+        Assert.Equal(360, MotionSpecs.Settle.TotalMilliseconds);
+        Assert.InRange(MotionSpecs.HoldConfirm.TotalMilliseconds, 900, 1200);
+    }
+
     [Theory]
     [InlineData("Black Copper BC-86AC", true)]
     [InlineData("BC86-AC", true)]
