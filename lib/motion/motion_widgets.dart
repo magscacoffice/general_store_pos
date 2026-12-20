@@ -64,6 +64,7 @@ class MagneticButton extends StatefulWidget {
   const MagneticButton({super.key, required this.onPressed, required this.child});
   final VoidCallback? onPressed;
   final Widget child;
+  final ButtonStyle? style;
   @override
   State<MagneticButton> createState() => _MagneticButtonState();
 }
@@ -80,7 +81,7 @@ class _MagneticButtonState extends State<MagneticButton> {
     onExit: (_) => setState(() => _offset = Offset.zero),
     child: AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.quick), curve: Curves.easeOutCubic,
       transform: Matrix4.translationValues(_offset.dx, _offset.dy, 0),
-      child: FilledButton(onPressed: widget.onPressed, child: Transform.translate(
+      child: FilledButton(onPressed: widget.onPressed, style: widget.style, child: Transform.translate(
         offset: _offset * .35, child: widget.child))));
 }
 
