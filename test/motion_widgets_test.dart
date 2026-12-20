@@ -17,6 +17,7 @@ void main() {
 
     final full = await tester.startGesture(tester.getCenter(target));
     await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pump();
     expect(confirmed, 1);
     await full.up();
     await tester.pump();
@@ -35,6 +36,7 @@ void main() {
     )));
     await tester.tap(find.text('Sync'));
     await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Retry'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pump();
