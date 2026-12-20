@@ -111,6 +111,11 @@ public static class MotionBehaviors
     private static void TabPillSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (sender is not TabControl tabs || !ReferenceEquals(e.OriginalSource, tabs) || tabs.SelectedItem is not TabItem selected) return;
+        foreach (var oldTab in e.RemovedItems.OfType<TabItem>())
+        {
+            oldTab.Background = SystemColors.ControlBrush;
+            oldTab.BorderBrush = SystemColors.ControlDarkBrush;
+        }
         selected.Background = new SolidColorBrush(Color.FromRgb(222, 239, 230));
         selected.BorderBrush = new SolidColorBrush(Color.FromRgb(89, 133, 112));
         selected.BorderThickness = new Thickness(1);
@@ -168,8 +173,25 @@ public static class MotionBehaviors
         else
         {
             element.BeginAnimation(UIElement.OpacityProperty, null);
-            element.Opacity = 1;
-            element.Visibility = Visibility.Collapsed;
+            if (ReducedMotion)
+            {
+                element.Opacity = 1;
+                element.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                var fade = new System.Windows.Media.Animation.DoubleAnimation(0, MotionSpecs.Standard)
+                {
+                    EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+                };
+                fade.Completed += (_, _) =>
+                {
+                    element.BeginAnimation(UIElement.OpacityProperty, null);
+                    element.Opacity = 1;
+                    element.Visibility = Visibility.Collapsed;
+                };
+                element.BeginAnimation(UIElement.OpacityProperty, fade);
+            }
         }
     }
 
