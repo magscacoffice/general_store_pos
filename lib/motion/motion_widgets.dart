@@ -1,0 +1,254 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+
+/// Shared motion tokens; MediaQuery accessibility settings always win.
+abstract final class MotionSpecs {
+  static const quick = Duration(milliseconds: 120);
+  static const standard = Duration(milliseconds: 220);
+  static const settle = Duration(milliseconds: 360);
+  static const holdConfirm = Duration(milliseconds: 1050);
+  static const spring = Curves.easeOutBack;
+  static Duration duration(BuildContext c, Duration d) =>
+      MediaQuery.disableAnimationsOf(c) ? Duration.zero : d;
+}
+
+class ToggleSquashSwitch extends StatelessWidget {
+  const ToggleSquashSwitch({super.key, required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  @override
+  Widget build(BuildContext c) => GestureDetector(
+    onTap: () => onChanged(!value),
+    child: AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.standard),
+      width: 48, height: 28, padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: value ? Colors.teal : Colors.blueGrey.shade200, borderRadius: BorderRadius.circular(20)),
+      child: AnimatedAlign(duration: MotionSpecs.duration(c, MotionSpecs.standard), curve: MotionSpecs.spring,
+        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        child: AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.standard),
+          width: value ? 24 : 22, height: 22,
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20))))));
+}
+
+class HoldToConfirmButton extends StatefulWidget {
+  const HoldToConfirmButton({super.key, required this.label, required this.onConfirmed, this.color = Colors.red});
+  final String label;
+  final FutureOr<void> Function() onConfirmed;
+  final Color color;
+  @override
+  State<HoldToConfirmButton> createState() => _HoldToConfirmButtonState();
+}
+class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _hold = AnimationController(vsync: this, duration: MotionSpecs.holdConfirm);
+  bool _fired = false;
+  @override
+  void dispose() { _hold.dispose(); super.dispose(); }
+  void _start(TapDownDetails _) {
+    _fired = false;
+    _hold.forward(from: 0).then((_) {
+      if (mounted && !_fired) { _fired = true; widget.onConfirmed(); }
+    });
+  }
+  void _cancel([Object? _]) { if (!_fired) _hold.reverse(); }
+  @override
+  Widget build(BuildContext c) => GestureDetector(
+    onTapDown: _start, onTapUp: (_) => _cancel(), onTapCancel: _cancel,
+    child: AnimatedBuilder(animation: _hold, builder: (_, __) => Stack(alignment: Alignment.centerLeft, children: [
+      OutlinedButton.icon(onPressed: null, icon: Icon(Icons.warning_amber, color: widget.color), label: Text('Hold: ${widget.label}', style: TextStyle(color: widget.color))),
+      Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Align(alignment: Alignment.centerLeft,
+        child: FractionallySizedBox(widthFactor: _hold.value, child: ColoredBox(color: widget.color.withValues(alpha: .22))))))
+    ])));
+}
+
+class MagneticButton extends StatefulWidget {
+  const MagneticButton({super.key, required this.onPressed, required this.child});
+  final VoidCallback? onPressed;
+  final Widget child;
+  @override
+  State<MagneticButton> createState() => _MagneticButtonState();
+}
+class _MagneticButtonState extends State<MagneticButton> {
+  Offset _offset = Offset.zero;
+  @override
+  Widget build(BuildContext c) => MouseRegion(
+    onHover: (e) {
+      final b = context.findRenderObject() as RenderBox?;
+      if (b == null || !b.hasSize) return;
+      final p = b.globalToLocal(e.position) - b.size.center(Offset.zero);
+      setState(() => _offset = Offset((p.dx / b.size.width * 5).clamp(-4, 4), (p.dy / b.size.height * 5).clamp(-4, 4)));
+    },
+    onExit: (_) => setState(() => _offset = Offset.zero),
+    child: AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.quick), curve: Curves.easeOutCubic,
+      transform: Matrix4.translationValues(_offset.dx, _offset.dy, 0),
+      child: FilledButton(onPressed: widget.onPressed, child: Transform.translate(
+        offset: _offset * .35, child: widget.child))));
+}
+
+class TabPillGlide extends StatelessWidget {
+  const TabPillGlide({super.key, required this.labels, required this.selectedIndex, required this.onSelected});
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  @override
+  Widget build(BuildContext c) => LayoutBuilder(builder: (c, box) {
+    final w = box.maxWidth / labels.length;
+    return SizedBox(height: 42, child: Stack(children: [
+      AnimatedPositioned(duration: MotionSpecs.duration(c, MotionSpecs.settle), curve: MotionSpecs.spring,
+        left: selectedIndex * w, top: 2, bottom: 2, width: w,
+        child: DecoratedBox(decoration: BoxDecoration(color: Theme.of(c).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(24)))),
+      Row(children: List.generate(labels.length, (i) => Expanded(child: TextButton(
+        onPressed: () => onSelected(i), child: Text(labels[i], style: TextStyle(fontWeight: i == selectedIndex ? FontWeight.bold : FontWeight.normal)))))),
+    ]));
+  });
+}
+
+class SkeletonHandoff extends StatefulWidget {
+  const SkeletonHandoff({super.key, required this.loading, required this.child, this.placeholder});
+  final bool loading;
+  final Widget child;
+  final Widget? placeholder;
+  @override
+  State<SkeletonHandoff> createState() => _SkeletonHandoffState();
+}
+class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProviderStateMixin {
+  late final AnimationController _shine = AnimationController(vsync: this, duration: const Duration(milliseconds: 1250))..repeat();
+  @override
+  void dispose() { _shine.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext c) => AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.standard),
+    switchInCurve: Curves.easeOutCubic, child: widget.loading
+      ? AnimatedBuilder(key: const ValueKey('skeleton'), animation: _shine, builder: (_, __) => ShaderMask(
+          blendMode: BlendMode.srcATop, shaderCallback: (r) => LinearGradient(
+            begin: Alignment(-1 + 2 * _shine.value, 0), end: Alignment(-.3 + 2 * _shine.value, 0),
+            colors: [Colors.grey.shade300, Colors.grey.shade100, Colors.grey.shade300]).createShader(r),
+          child: widget.placeholder ?? Column(children: List.generate(4, (_) => Container(height: 46, margin: const EdgeInsets.symmetric(vertical: 4),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))))))
+      : KeyedSubtree(key: const ValueKey('loaded'), child: widget.child));
+}
+
+enum MotionActionState { idle, running, success, error }
+class ActionProgressButton extends StatefulWidget {
+  const ActionProgressButton({super.key, required this.label, required this.action, this.onError});
+  final String label;
+  final Future<void> Function() action;
+  final ValueChanged<Object>? onError;
+  @override
+  State<ActionProgressButton> createState() => _ActionProgressButtonState();
+}
+class _ActionProgressButtonState extends State<ActionProgressButton> {
+  MotionActionState _state = MotionActionState.idle;
+  Future<void> _run() async {
+    if (_state == MotionActionState.running) return;
+    setState(() => _state = MotionActionState.running);
+    try {
+      await widget.action();
+      if (!mounted) return;
+      setState(() => _state = MotionActionState.success);
+      await Future<void>.delayed(MotionSpecs.duration(context, const Duration(milliseconds: 500)));
+      if (mounted) setState(() => _state = MotionActionState.idle);
+    } catch (e) {
+      if (mounted) setState(() => _state = MotionActionState.error);
+      widget.onError?.call(e);
+    }
+  }
+  @override
+  Widget build(BuildContext c) => AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.standard),
+    width: _state == MotionActionState.running ? 190 : null,
+    child: FilledButton(onPressed: _state == MotionActionState.running ? null : _run,
+      child: AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.quick), child: switch (_state) {
+        MotionActionState.running => const SizedBox(key: ValueKey('progress'), height: 18, child: LinearProgressIndicator()),
+        MotionActionState.success => const Icon(Icons.check_circle, key: ValueKey('success')),
+        MotionActionState.error => const Text('Retry', key: ValueKey('retry')),
+        MotionActionState.idle => Text(widget.label, key: const ValueKey('idle')),
+      })));
+}
+
+class OriginAwareMenuButton<T> extends StatelessWidget {
+  const OriginAwareMenuButton({super.key, required this.items, required this.onSelected, this.icon = Icons.more_horiz});
+  final List<PopupMenuEntry<T>> items;
+  final ValueChanged<T> onSelected;
+  final IconData icon;
+  @override
+  Widget build(BuildContext c) => Builder(builder: (buttonContext) => IconButton(icon: Icon(icon), onPressed: () {
+    final b = buttonContext.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(buttonContext).context.findRenderObject() as RenderBox;
+    final topLeft = b.localToGlobal(Offset.zero, ancestor: overlay);
+    final rect = Rect.fromLTWH(topLeft.dx, topLeft.dy, b.size.width, b.size.height);
+    showMenu<T>(context: buttonContext, position: RelativeRect.fromRect(rect, Offset.zero & overlay.size), items: items)
+      .then((v) { if (v != null) onSelected(v); });
+  }));
+}
+
+class SearchExpand extends StatefulWidget {
+  const SearchExpand({super.key, required this.onSubmitted, this.hintText = 'Barcode / SKU / item'});
+  final ValueChanged<String> onSubmitted;
+  final String hintText;
+  @override
+  State<SearchExpand> createState() => _SearchExpandState();
+}
+class _SearchExpandState extends State<SearchExpand> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+  bool _expanded = false;
+  @override
+  void dispose() { _controller.dispose(); _focus.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext c) => AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.standard),
+    curve: Curves.easeOutCubic, width: _expanded ? 230 : 44,
+    child: _expanded ? TextField(controller: _controller, focusNode: _focus, autofocus: true,
+      decoration: InputDecoration(isDense: true, hintText: widget.hintText, suffixIcon: IconButton(icon: const Icon(Icons.close),
+        onPressed: () { _controller.clear(); _focus.unfocus(); setState(() => _expanded = false); })),
+      onSubmitted: widget.onSubmitted)
+    : IconButton(tooltip: 'Search item', icon: const Icon(Icons.search), onPressed: () => setState(() => _expanded = true)));
+}
+
+class VelocityTiltSlider extends StatefulWidget {
+  const VelocityTiltSlider({super.key, required this.value, required this.min, required this.max, required this.onChanged});
+  final double value, min, max;
+  final ValueChanged<double> onChanged;
+  @override
+  State<VelocityTiltSlider> createState() => _VelocityTiltSliderState();
+}
+class _VelocityTiltSliderState extends State<VelocityTiltSlider> {
+  double _tilt = 0, _lastValue = 0;
+  DateTime? _lastTime;
+  @override
+  Widget build(BuildContext c) => Column(children: [
+    Transform.rotate(angle: _tilt, child: DecoratedBox(
+      decoration: BoxDecoration(color: Theme.of(c).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Text(widget.value.toStringAsFixed(1))))),
+    Slider(value: widget.value.clamp(widget.min, widget.max), min: widget.min, max: widget.max,
+      onChanged: (v) {
+        final now = DateTime.now();
+        final dt = _lastTime == null ? .016 : math.max(.008, now.difference(_lastTime!).inMicroseconds / 1000000);
+        final velocity = (v - _lastValue) / dt;
+        setState(() => _tilt = (velocity * .018).clamp(-.22, .22));
+        _lastValue = v; _lastTime = now; widget.onChanged(v);
+      }, onChangeEnd: (_) => setState(() => _tilt = 0)),
+  ]);
+}
+
+class LiquidHeartButton extends StatefulWidget {
+  const LiquidHeartButton({super.key, required this.selected, required this.onChanged, this.size = 26});
+  final bool selected;
+  final ValueChanged<bool> onChanged;
+  final double size;
+  @override
+  State<LiquidHeartButton> createState() => _LiquidHeartButtonState();
+}
+class _LiquidHeartButtonState extends State<LiquidHeartButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+  @override
+  void dispose() { _wave.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext c) => IconButton(tooltip: widget.selected ? 'Unfavorite' : 'Favorite',
+    onPressed: () { widget.onChanged(!widget.selected); if (!MediaQuery.disableAnimationsOf(c)) _wave.forward(from: 0); },
+    icon: AnimatedBuilder(animation: _wave, builder: (_, __) {
+      final slosh = math.sin(_wave.value * math.pi * 4) * (1 - _wave.value) * 4;
+      return SizedBox(width: widget.size, height: widget.size, child: Stack(alignment: Alignment.center, children: [
+        Icon(Icons.favorite_border, size: widget.size, color: Colors.blueGrey),
+        ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: widget.selected ? 1 : 0,
+          child: Transform.translate(offset: Offset(0, slosh), child: Icon(Icons.favorite, size: widget.size, color: Colors.red)))),
+      ]);
+    }));
+}
