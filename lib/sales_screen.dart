@@ -7,6 +7,7 @@ import 'db_helper.dart';
 import 'sale_price_calculator.dart';
 import 'scanner_screen.dart';
 import 'printer_screen.dart';
+import 'motion/motion_widgets.dart';
 
 class SalesScreen extends StatefulWidget {
   final bool embeddedInDashboard;
@@ -342,7 +343,7 @@ class SalesScreenState extends State<SalesScreen> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   subtitle: Text(
-                                    'Barcode: ${product['barcode'] ?? '—'}  |  Stock: $stock ${product['stock_unit'] ?? 'pcs'}  |  Rate: Rs. ${_salePriceForProduct(product)}',
+                                    'Stock: $stock ${product['stock_unit'] ?? 'pcs'}  |  Rate: Rs. ${_salePriceForProduct(product)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -693,50 +694,69 @@ class SalesScreenState extends State<SalesScreen> {
     }
   }
 
-  Future<void> _editQuantity(int index) async {
-    final currentQuantity = (cart[index]['quantity'] as num?)?.toInt() ?? 1;
-    final controller = TextEditingController(text: currentQuantity.toString());
+  Future<void> _editRate(int index) async {
+    final item = cart[index];
+    final controller = TextEditingController(
+      text: ((item['salePrice'] as num?)?.toDouble() ?? 0).toString(),
+    );
     try {
-      final updatedQuantity = await showDialog<int>(
+      final updatedRate = await showDialog<double>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text('Quantity: ' + cart[index]['name'].toString()),
+          title: Text('Rate: ${item['name']}'),
           content: TextField(
-            controller: controller, autofocus: true, keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Final quantity', helperText: 'Bill review mein quantity set karein.'),
+            controller: controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Per piece rate (Rs.)'),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
             FilledButton(
               onPressed: () {
-                final value = int.tryParse(controller.text.trim());
-                if (value == null || value <= 0) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(content: Text('Quantity zero se zyada honi chahiye.')));
+                final value = double.tryParse(controller.text.trim());
+                final cost = (item['purchasePrice'] as num?)?.toDouble() ?? 0;
+                if (value == null || !value.isFinite || value < cost) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(content: Text('Rate purchase cost (Rs. $cost) se kam nahi ho sakta.')),
+                  );
                   return;
                 }
                 Navigator.pop(dialogContext, value);
               },
-              child: const Text('Save'),
+              child: const Text('Save Rate'),
             ),
           ],
         ),
       );
-      if (updatedQuantity != null && mounted) {
-        final products = await DBHelper.getProducts();
-        final barcode = cart[index]['barcode']?.toString();
-        final matchingProducts = products.where((p) => p['barcode']?.toString() == barcode).toList();
-        final availableStock = matchingProducts.isEmpty ? 0 : (matchingProducts.first['quantity'] as num?)?.toInt() ?? 0;
-        final stockUnit = matchingProducts.isEmpty ? 'pcs' : (matchingProducts.first['stock_unit']?.toString() ?? 'pcs');
-        if (updatedQuantity > availableStock) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Available stock sirf $availableStock $stockUnit hai.')));
-          return;
-        }
-        setState(() => cart[index]['quantity'] = updatedQuantity);
-
+      if (updatedRate != null && mounted && index < cart.length) {
+        setState(() => cart[index]['salePrice'] = updatedRate);
       }
     } finally {
       controller.dispose();
     }
+  }
+
+  Future<void> _adjustCartQuantity(int index, int delta) async {
+    if (index < 0 || index >= cart.length) return;
+    final current = (cart[index]['quantity'] as num?)?.toInt() ?? 1;
+    if (delta < 0) {
+      if (current <= 1) return;
+      setState(() => cart[index]['quantity'] = current - 1);
+      return;
+    }
+    final barcode = cart[index]['barcode']?.toString() ?? '';
+    final products = await DBHelper.getProducts();
+    if (!mounted || index >= cart.length) return;
+    final matches = products.where((p) => p['barcode']?.toString() == barcode);
+    final stock = matches.isEmpty ? current : (matches.first['quantity'] as num?)?.toInt() ?? current;
+    if (current >= stock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Available stock sirf $stock hai.')),
+      );
+      return;
+    }
+    setState(() => cart[index]['quantity'] = current + 1);
   }
 
   double get subTotal => cart.fold(0.0, (sum, item) {
@@ -1132,12 +1152,20 @@ class SalesScreenState extends State<SalesScreen> {
                   subtitle: Text('Rate: Rs. ${item['salePrice']} per ${item['stockUnit'] ?? 'pcs'}  |  Qty: ${item['quantity']} ${item['stockUnit'] ?? 'pcs'}  |  Amount: Rs. ${((item['salePrice'] as num).toDouble() * (item['quantity'] as num).toInt()).toStringAsFixed(2)}'),
                   trailing: Wrap(
                     spacing: 0,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      IconButton(tooltip: 'Edit quantity', icon: const Icon(Icons.numbers, color: Colors.deepOrange), onPressed: () => _editQuantity(index)),
-                      IconButton(tooltip: 'Remove item', icon: const Icon(Icons.delete, color: Colors.red), onPressed: () {
-                        setState(() => cart.removeAt(index));
-
-                      }),
+                      IconButton(tooltip: 'Decrease quantity', icon: const Icon(Icons.remove_circle_outline), onPressed: () => _adjustCartQuantity(index, -1)),
+                      Text('${item['quantity']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      IconButton(tooltip: 'Increase quantity', icon: const Icon(Icons.add_circle_outline), onPressed: () => _adjustCartQuantity(index, 1)),
+                      IconButton(tooltip: 'Edit rate', icon: const Icon(Icons.edit_outlined, color: Colors.teal), onPressed: () => _editRate(index)),
+                      HoldToConfirmButton(
+                        label: 'Remove',
+                        color: Colors.red,
+                        compact: true,
+                        onConfirmed: () {
+                          if (mounted && index < cart.length) setState(() => cart.removeAt(index));
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -1185,20 +1213,21 @@ class SalesScreenState extends State<SalesScreen> {
                             ),
                           ],
                         ),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
+                        MagneticButton(
+                          onPressed: cart.isEmpty || isCheckingOut ? null : _checkout,
+                          style: FilledButton.styleFrom(
                             backgroundColor: Colors.teal,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 16,
-                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                           ),
-                          onPressed: cart.isEmpty || isCheckingOut ? null : _checkout,
-                          icon: isCheckingOut
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.print),
-                          label: Text(isCheckingOut ? 'Saving...' : 'Checkout / Print'),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (isCheckingOut)
+                              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            else
+                              const Icon(Icons.print),
+                            const SizedBox(width: 7),
+                            Text(isCheckingOut ? 'Saving...' : 'Checkout / Print'),
+                          ]),
                         ),
                       ],
                     ),

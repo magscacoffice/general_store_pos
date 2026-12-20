@@ -395,3 +395,103 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 - [x] Keep Authorization Code + PKCE (S256), loopback callback/state validation, and current-user DPAPI encryption for refresh-token storage. Do not remove the token-exchange client credential without a verified alternative supported by Google's endpoint; secret-less PKCE can fail with `client_secret is missing` for Google Desktop clients.
 - [ ] Confirm the repository Actions secret is present by running the Windows package workflow only when a Windows test artifact is explicitly requested. GitHub's secret value/list is not readable through the connected repository integration.
 - [ ] Validate actual Google consent, refresh-token renewal and Android↔Windows Drive round-trip on disposable database copies. CI cannot verify the user's OAuth secret or live Google consent.
+
+## Client Feedback & Pending Fixes — 2026-12-20
+
+The following owner-reported items were recorded before implementation. Source implementation and automated/on-site verification are tracked separately below.
+
+- [x] **Implemented — Bill printing flow / No button:** Root cause in WPF was an ambiguous native Yes/No/Cancel prompt: **No** meant “Save as New Bill”, which then correctly continued into the print action, but the generic No label did not describe that operation. Replaced it with explicit **Update Existing / Save as New Bill / Cancel** actions. For the saved preferred Black Copper BC-86AC / BC86-AC queue, Save & Print now routes through RAW ESC/POS bytes; other Windows queues retain the Windows driver dialog. BC86-AC availability and print errors are surfaced instead of silently falling back.
+- [x] **Implemented — Quick rate and quantity editing:** Android cart now has direct quantity −/+ controls and an Edit Rate action with numeric validation and purchase-cost floor. Windows cart now has visible quantity −/+ controls, editable rate with immediate source update, and existing keyboard cell navigation. Line totals update from the cart-line model.
+- [x] **Implemented — Hide barcode beside item name in scan/cart list:** Removed barcode text from Android scanner's last-scanned, product-search and New Sale product-picker rows, and from the WPF cart and product suggestion rows. Barcode remains in the underlying cart/sale data and continues to drive exact lookup, stock checks, and posting. Receipt content is unchanged.
+- [ ] **Pending On-Site Review:** Minor UI/workflow observations remain reserved for owner verification on the actual store PC and Android device. Record each concrete observation here before changing behaviour.
+
+Verification status:
+- [x] Added WPF regression coverage for BC-86AC/BC86-AC ESC/POS printer detection and cart rate/quantity recalculation, purchase-cost floor, and stock cap.
+- [x] Added a pull-request trigger to the Flutter POS sync/invoice test workflow so source validation can run without generating an APK artifact.
+- [ ] Run Android analyzer/tests and WPF Release build/tests on GitHub Actions; resolve any failures before merge.
+- [ ] On the BC-86AC printer, verify real thermal output, paper width, cutter, and no duplicate print; verify other Windows printers still use the driver dialog.
+- [ ] Owner acceptance: test recalled bill actions (Update Existing / Save as New Bill / Cancel), rate edits, quantity buttons and keyboard shortcuts on real devices.
+- Do not create release artifacts until explicitly requested.
+
+Implementation notes:
+- Keep printing confirmation/transport, cart editing, and product-row presentation in separate components/services so each can be adjusted independently.
+- Preserve SQLite schema v18, sale posting, inventory/stock calculations, and existing Android/WPF platform boundaries.
+## UI Motion System Upgrade — Client Prompt — 2026-12-20
+
+**Status: Android, Windows, and cross-platform sync/invoice automated validation passed. Owner on-site and physical-printer acceptance remain pending.** Preserve this client brief as the source of truth; implement reusable, cashier-safe motion primitives for both Flutter Android and C#/.NET WPF Windows. Do not replace the requested interactions with generic instant swaps or default fades.
+
+You are upgrading the UI motion system for the **Khan Baba General Store POS** application (target both **Flutter** for Android and **C# / .NET WPF** for Windows desktop, supporting keyboard/barcode-scanner-first checkout, Firebase auth/sync, and 80mm thermal receipt workflows). Implement the exact 10 high-craft micro-interactions and transitions below—do NOT replace them with generic instant swaps or default fades:
+
+1. **Toggle Squash** (Settings, Tax/GST toggles, Offline/Sync mode switches):
+   - When toggled, the thumb/knob stretches along the X-axis as it slides across the track, then springs back to its rounded pill/circle shape with slight overshoot.
+2. **Hold to Confirm** (Destructive POS actions like Void Invoice, Delete Item, Clear Cart, Reverse Ledger Entry):
+   - Pressing and holding fills a progress indicator across the button over ~900–1200ms before executing. Releasing early smoothly drains the fill back to 0% without triggering the action.
+3. **Magnetic Button** (Primary Checkout / Print Receipt / Save CTA & pointer hover states on Desktop):
+   - On pointer hover (WPF/desktop or mouse-connected tablets), the button subtly translates toward the cursor while the text/icon label leans slightly further for parallax depth; reset cleanly on leave.
+4. **Tab Pill Glide** (POS mode tabs like Sales, Inventory, Khata/Ledger, Reports, or Day/Week/Month/Year filters):
+   - Active selection pill uses asymmetric leading/trailing motion so the front edge leads and the back edge catches up (spring/staggered physics) rather than a uniform linear slide.
+5. **Skeleton Handoff** (Product catalog, stock lists, Firebase sync, and report cards):
+   - Shimmering skeleton placeholders cross-fade/morph directly into loaded content with staggered reveal—no hard pop or abrupt layout jump.
+6. **Button to Progress** (Sync to Firebase, Export Report, Print/Backup actions):
+   - Triggering the action morphs the button bounds into an inline progress bar, fills to 100% (with clear error/retry rollback if failed), shows a brief completion state, and morphs back.
+7. **Origin-Aware Menu** (Row `...` actions for Edit Price, Barcode Reprint, Stock Adjust, Delete):
+   - Context menus and popovers anchor and scale/reveal directly from the exact clicked button's `transform-origin` / position, never from screen center.
+8. **Search Expand** (Top barcode/SKU/item search bar):
+   - Clicking the search icon unrolls/expands smoothly into the text input field while shifting adjacent controls aside without clipping; keep barcode scanner focus fast and unobstructed.
+9. **Velocity Tilt** (Discount %, quantity/margin sliders, tax sliders):
+   - The floating value bubble tilts/swings proportionally to drag velocity (clamped to safe angles) and settles upright when released.
+10. **Liquid Heart** (Favorite/pinned fast-moving items or starred suppliers):
+   - Toggling favorite fills the heart icon from bottom to top with a damped wave/slosh oscillation before settling solid.
+
+Architecture & Engineering Requirements:
+- Create a reusable motion/theme token layer (`MotionSpecs` / `Transitions`) with reduced-motion/low-end-device fallback support so older hardware stays responsive.
+- Keep cashier speed first: animations must be short, interruptible, and never block rapid barcode scans, `Enter`/`F2` checkout shortcuts, or thermal print triggers.
+- Provide clean, production-ready code for the requested stack first (Flutter widgets using `AnimationController`/springs/clippers and/or WPF `Storyboard`/composition/attached behaviors), plus a brief checklist of where each of the 10 transitions fits best inside Khan Baba General Store POS.
+
+Implementation tracking:
+- [x] Motion tokens and reduced-motion/low-end-device policy added for Flutter and WPF.
+- [x] Toggle Squash implemented on the Android purchase retail-price option and WPF inventory/purchase checkboxes. Tab Pill Glide implemented on Android Sales Report period filters and WPF Customers/Suppliers tabs.
+- [x] Hold to Confirm implemented on Android cart-item removal and inventory product deletion, and Windows remove-selected, clear-bill and inventory product-delete actions.
+- [x] Magnetic Button implemented on Android Checkout / Print and as a low-travel hover behaviour for Windows buttons.
+- [x] Skeleton Handoff with shimmer, geometry-matched inventory placeholders, cross-fade and staggered row reveal implemented for Android inventory; WPF Inventory uses a pulsing skeleton overlay during its initial catalog load.
+- [x] Button to Progress implemented for Android manual sync (estimated fill capped before completion, 100% success, retry state/error rollback) and Windows Save & Print / Save Only buttons (inline indeterminate progress, restored on success or error).
+- [x] Origin-Aware Menu implemented for Android inventory, sales history and customer ledger action menus; menus are positioned from the invoking control.
+- [x] Search Expand implemented for Android inventory search. Windows barcode scanner input intentionally remains permanently visible/focused rather than collapsing, preserving scanner-first checkout.
+- [x] Velocity Tilt Slider and Liquid Heart implemented as reusable Flutter widgets. Current POS screens do not contain discount/tax/margin sliders or favorite/pinned-item data, so these are not wired to invented controls.
+- [x] Integrated only where corresponding controls already exist; no new destructive actions, sliders, favorites, settings toggles or tab pages were fabricated.
+- [x] Flutter analyzer and all 33 Flutter tests passed: GitHub Actions run `50651403927`.
+- [x] WPF Release build and all 126 regression tests passed: GitHub Actions runs `50651191446` and `50651191555`.
+- [x] POS sync and invoice-conversion regression tests passed on both Ubuntu and Windows: GitHub Actions run `50651403913`.
+- [ ] Owner on-site check remains required for scanner focus, Enter/F2 shortcuts, checkout latency, reduced-motion behaviour and real BC86-AC thermal output. Physical-device/peripheral acceptance remains a separate owner check.
+- [x] CI evidence recorded below. No APK, Windows ZIP, installer or release artifact was manually generated.
+
+### UI Motion implementation notes — 2026-12-20
+
+**Reusable motion layer**
+- Flutter: `lib/motion/motion_widgets.dart` — `MotionSpecs`, `ToggleSquashSwitch`, `HoldToConfirmButton`, `MagneticButton`, `TabPillGlide`, `SkeletonHandoff`, `StaggeredReveal`, `ActionProgressButton`, `OriginAwareMenuButton`, `SearchExpand`, `VelocityTiltSlider`, and `LiquidHeartButton`.
+- Windows: `desktop-wpf/Motion/MotionBehaviors.cs` — `MotionSpecs`, magnetic hover, ToggleButton squash, TabControl selected-pill response, skeleton loading handoff, hold-to-confirm progress fill/cancel, reduced-motion handling, and inline action-progress state. Existing keyboard shortcuts and scanner text input are not intercepted by motion handlers.
+- Flutter accessibility/low-end fallback: `MediaQuery.disableAnimations` or `MotionSpecs.forceReducedMotion` disables decorative movement/shimmer and uses immediate transitions; hold-to-confirm still requires the full hold interval as a safety guard.
+- WPF accessibility/low-end fallback: OS client-area/minimize animation preferences or `MotionSpecs.ForceReducedMotion` disable magnetic movement and hold-progress fill; hold-to-confirm still requires the full hold interval. Checkout progress remains visible but does not animate.
+- Android integration: `lib/sales_screen.dart`, `lib/inventory_screen.dart`, `lib/dashboard_screen.dart`, `lib/history_screen.dart`, `lib/customer_history_screen.dart`, `lib/purchase_screen.dart`, `lib/sales_report_screen.dart`.
+- Windows integration: `desktop-wpf/MainWindow.xaml`, `desktop-wpf/MainWindow.xaml.cs`, `desktop-wpf/InventoryWindow.cs`, `desktop-wpf/PurchasesWindow.cs`, `desktop-wpf/PartiesWindow.cs`.
+- Tests: `test/motion_widgets_test.dart`; `desktop-wpf.Tests/WindowsPrintingAndWholesaleUiTests.cs`.
+
+### Placement checklist — where each transition fits
+
+1. **Toggle Squash:** Android Purchase → “Update retail sale price too”; Windows Inventory → “Show inactive” and Purchases → “Update retail sale price too”. Reuse for future GST/offline/sync toggles.
+2. **Hold to Confirm:** Android cart item Remove and Inventory product Delete; Windows Remove selected, Clear bill and Inventory product Delete. Keep the 1.05-second hold safety guard.
+3. **Magnetic Button:** Android Checkout / Print CTA; Windows cashier buttons, especially Save & Print and Save Only.
+4. **Tab Pill Glide:** Android Sales Reports Daily / Monthly / Yearly / Date Range; Windows Parties Customers / Suppliers tabs.
+5. **Skeleton Handoff:** Android Inventory product catalog and Windows Inventory initial catalog load. Reuse for future stock/report/sync loading surfaces.
+6. **Button to Progress:** Android dashboard manual store sync; Windows Save & Print / Save Only. Use the same pattern for future backup/export actions.
+7. **Origin-Aware Menu:** Android Inventory Edit/Delete, Sales History Reprint/Return, and Customer Ledger complete-history actions. WPF currently relies on native menu placement where a ContextMenu is later introduced.
+8. **Search Expand:** Android Inventory product name/barcode search. Keep Windows New Sale ScannerBox always visible to protect keyboard-wedge focus and fast scan entry.
+9. **Velocity Tilt:** Future discount, margin, quantity or tax slider value bubbles; no matching slider currently exists, so do not add one just to show the effect.
+10. **Liquid Heart:** Future favorite/pinned fast-moving products or starred suppliers; no persisted favorite state currently exists, so do not add a fake favorite action.
+
+**Existing UI availability / intentional non-integration**
+- The current POS has a purchase retail-price toggle and sales-report/party tabs, now animated. It does not expose a GST/offline mode toggle, margin/tax sliders, or favorite/pinned item data; reusable widgets are ready if those controls are added later. No WPF row context-menu surface exists in the cashier screen; do not fabricate one.
+- Windows scanner search stays expanded at all times by design. Hiding/collapsing it would risk delaying barcode-wedge input and scanner focus.
+- WPF uses native Windows menu placement for any future ContextMenu; no existing WPF row context menu was found in the cashier screen.
+- No animation is inserted into barcode parsing, sale posting, Firebase/Drive data operations, ESC/POS byte generation, or printer dispatch itself. Only their initiating controls show non-blocking progress.
+- No database schema, Firebase authentication, sync payload, invoice layout, ESC/POS receipt data, or version number was changed by the motion layer.

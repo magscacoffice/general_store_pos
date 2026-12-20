@@ -18,6 +18,39 @@ public sealed class WindowsPrintingAndWholesaleUiTests
     }
 
     [Fact]
+    public void MotionTokensKeepCashierTransitionsShortAndHoldConfirmWithinRequestedWindow()
+    {
+        Assert.Equal(120, MotionSpecs.Quick.TotalMilliseconds);
+        Assert.Equal(220, MotionSpecs.Standard.TotalMilliseconds);
+        Assert.Equal(360, MotionSpecs.Settle.TotalMilliseconds);
+        Assert.InRange(MotionSpecs.HoldConfirm.TotalMilliseconds, 900, 1200);
+    }
+
+    [Theory]
+    [InlineData("Black Copper BC-86AC", true)]
+    [InlineData("BC86-AC", true)]
+    [InlineData("Microsoft Print to PDF", false)]
+    [InlineData(null, false)]
+    public void ThermalPrinterDetectionSelectsEscPosOnlyForBc86Ac(string? printerName, bool expected)
+    {
+        Assert.Equal(expected, MainWindow.IsEscPosThermalPrinter(printerName));
+    }
+
+    [Fact]
+    public void CartLineRateAndQuantityChangesRecalculateLineTotalAndRespectStockFloor()
+    {
+        var line = new CartLine("Test item", "123", 120, 2, 100, "pcs", 3);
+        line.Price = 90;
+        Assert.Equal(105d, line.Price);
+        Assert.Equal(210d, line.LineTotal);
+
+        line.Quantity = 3;
+        Assert.Equal(315d, line.LineTotal);
+        line.Quantity = 4;
+        Assert.Equal(3, line.Quantity);
+    }
+
+    [Fact]
     public void WindowsDriverReceiptDocumentUses80MmAndContainsReceiptLines()
     {
         RunOnSta(() =>

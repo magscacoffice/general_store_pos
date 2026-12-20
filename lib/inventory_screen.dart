@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'db_helper.dart';
 import 'scanner_screen.dart';
+import 'motion/motion_widgets.dart';
 
 class InventoryScreen extends StatefulWidget {
   const InventoryScreen({super.key});
@@ -12,7 +13,6 @@ class InventoryScreen extends StatefulWidget {
 
 class _InventoryScreenState extends State<InventoryScreen> {
   List<Map<String, dynamic>> products = [];
-  final TextEditingController _searchController = TextEditingController();
   final ScrollController _inventoryVerticalController = ScrollController();
   bool _isLoading = true;
   String _searchQuery = '';
@@ -51,7 +51,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   void dispose() {
-    _searchController.dispose();
     _inventoryVerticalController.dispose();
     super.dispose();
   }
@@ -301,7 +300,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         content: Text('Kya "${product['name']}" ko inventory se delete karna hai? Agar is product ki sale ya purchase history hai to system deletion rok dega.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          HoldToConfirmButton(label: 'Delete', color: Colors.red, onConfirmed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -328,30 +327,24 @@ class _InventoryScreenState extends State<InventoryScreen> {
         onPressed: () => _showAddOrEditProductDialog(),
         child: const Icon(Icons.add, color: Colors.white),
       ),
-      body: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _visibleProducts.isEmpty
+      body: SkeletonHandoff(
+        loading: _isLoading,
+        placeholder: Column(children: [
+          Container(height: 42, margin: const EdgeInsets.fromLTRB(12, 8, 12, 4), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))),
+          Expanded(child: ListView.builder(itemCount: 6, itemBuilder: (_, __) => Container(
+            height: 62, margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+          ))),
+        ]),
+        child: _visibleProducts.isEmpty
                   ? const Center(child: Text('No products found. Add some!'))
                   : Column(
                     children: [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                        child: TextField(
-                          controller: _searchController,
+                        child: SearchExpand(
+                          hintText: 'Search product name or barcode',
                           onChanged: (value) => setState(() => _searchQuery = value),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            prefixIcon: const Icon(Icons.search),
-                            hintText: 'Search product name or barcode',
-                            suffixIcon: IconButton(
-                              tooltip: 'Clear search',
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                              icon: const Icon(Icons.clear),
-                            ),
-                          ),
                         ),
                       ),
                       Expanded(
@@ -359,22 +352,29 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   itemCount: _visibleProducts.length,
                   itemBuilder: (context, index) {
                     final item = _visibleProducts[index];
-                    return Card(
+                    return StaggeredReveal(index: index, child: Card(
                       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       child: ListTile(
                         title: Text(item['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text('Stock: ${item['quantity']} ${item['stock_unit'] ?? 'pcs'} | Damaged: ${item['damaged_quantity'] ?? 0} | Sale Price: Rs.${item['price']} per ${item['stock_unit'] ?? 'pcs'}'),
-                        trailing: Wrap(spacing: 0, children: [
-                          IconButton(tooltip: 'Modify product', icon: const Icon(Icons.edit, color: Colors.teal), onPressed: () => _showAddOrEditProductDialog(product: item)),
-                          IconButton(tooltip: 'Delete product', icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => _confirmDeleteProduct(item)),
-                        ]),
+                        trailing: OriginAwareMenuButton<String>(
+                          items: const [
+                            PopupMenuItem(value: 'edit', child: Text('Edit product')),
+                            PopupMenuItem(value: 'delete', child: Text('Delete product')),
+                          ],
+                          onSelected: (action) {
+                            if (action == 'edit') _showAddOrEditProductDialog(product: item);
+                            if (action == 'delete') _confirmDeleteProduct(item);
+                          },
+                        ),
                       ),
-                    );
+                    ));
                   },
                         ),
                       ),
                     ],
                   ),
+      ),
     );
   }
 }

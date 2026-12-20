@@ -628,7 +628,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                         leading: const Icon(Icons.inventory_2, color: Colors.teal),
                         title: Text(lastScannedProduct!['name']?.toString() ?? ''),
                         subtitle: Text(
-                          'Barcode: ${lastScannedProduct!['barcode']}  |  Price: Rs. ${lastScannedProduct!['price']}  |  Stock: ${lastScannedProduct!['quantity']}',
+                          'Price: Rs. ${lastScannedProduct!['price']}  |  Stock: ${lastScannedProduct!['quantity']}',
                         ),
                       ),
                     ),
@@ -652,7 +652,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                             minTileHeight: 48,
                             leading: const Icon(Icons.inventory_2, color: Colors.teal, size: 18),
                             title: Text(product['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text('Barcode: ${product['barcode']}  |  Rs. ${product['price']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text('Rs. ${product['price']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                             onTap: () async {
                               FocusScope.of(context).unfocus();
                               await _processScannedBarcode(product['barcode'].toString());

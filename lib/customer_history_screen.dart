@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'motion/motion_widgets.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
@@ -297,15 +298,11 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
             onPressed: () => _shareStatement(),
             icon: const Icon(Icons.share),
           ),
-          PopupMenuButton<String>(
-            tooltip: 'Complete ledger',
-            onSelected: (_) => _shareStatement(completeHistory: true),
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'complete',
-                child: Text('Share complete ledger PDF'),
-              ),
+          OriginAwareMenuButton<String>(
+            items: const [
+              PopupMenuItem(value: 'complete', child: Text('Share complete ledger PDF')),
             ],
+            onSelected: (_) => _shareStatement(completeHistory: true),
           ),
         ],
         backgroundColor: Colors.teal,
