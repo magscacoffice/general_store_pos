@@ -65,7 +65,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
       return Stack(alignment: Alignment.centerLeft, children: [
         face,
         Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Align(alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(widthFactor: progress, child: ColoredBox(color: widget.color.withValues(alpha: .22))))))
+          child: FractionallySizedBox(widthFactor: progress, child: ColoredBox(color: widget.color.withValues(alpha: .22)))))),
       ]));
     }));
 }
