@@ -166,7 +166,7 @@ public static class MotionBehaviors
         if (!ReducedMotion) ApplyProgress(button, state, progress);
         if (progress < 1) return;
         state.Completed = true;
-        timer.Stop();
+        state.Timer?.Stop();
         button.ReleaseMouseCapture();
         RestoreBackground(button, state);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
