@@ -8,6 +8,13 @@ on:
       - 'lib/**'
       - 'test/**'
       - '.github/workflows/test-pos-sync.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - '.github/workflows/test-pos-sync.yml'
   workflow_dispatch:
 
 permissions:
