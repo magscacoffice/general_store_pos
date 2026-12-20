@@ -467,8 +467,8 @@ Implementation tracking:
 **Reusable motion layer**
 - Flutter: `lib/motion/motion_widgets.dart` — `MotionSpecs`, `ToggleSquashSwitch`, `HoldToConfirmButton`, `MagneticButton`, `TabPillGlide`, `SkeletonHandoff`, `StaggeredReveal`, `ActionProgressButton`, `OriginAwareMenuButton`, `SearchExpand`, `VelocityTiltSlider`, and `LiquidHeartButton`.
 - Windows: `desktop-wpf/Motion/MotionBehaviors.cs` — `MotionSpecs`, attached magnetic hover, hold-to-confirm progress fill/cancel, reduced-motion handling, and inline action-progress state. Existing keyboard shortcuts and scanner text input are not intercepted by motion handlers.
-- Flutter accessibility: `MediaQuery.disableAnimations` disables decorative movement/shimmer and uses immediate transitions; hold-to-confirm still requires the full hold interval as a safety guard.
-- WPF accessibility: OS client-area/minimize animation preferences disable magnetic movement and progress fill; hold-to-confirm still requires the full hold interval.
+- Flutter accessibility/low-end fallback: `MediaQuery.disableAnimations` or `MotionSpecs.forceReducedMotion` disables decorative movement/shimmer and uses immediate transitions; hold-to-confirm still requires the full hold interval as a safety guard.
+- WPF accessibility/low-end fallback: OS client-area/minimize animation preferences or `MotionSpecs.ForceReducedMotion` disable magnetic movement and hold-progress fill; hold-to-confirm still requires the full hold interval. Checkout progress remains visible but does not animate.
 - Android integration: `lib/sales_screen.dart`, `lib/inventory_screen.dart`, `lib/dashboard_screen.dart`, `lib/history_screen.dart`, `lib/customer_history_screen.dart`.
 - Windows integration: `desktop-wpf/MainWindow.xaml`, `desktop-wpf/MainWindow.xaml.cs`.
 - Tests: `test/motion_widgets_test.dart`; `desktop-wpf.Tests/WindowsPrintingAndWholesaleUiTests.cs`.
