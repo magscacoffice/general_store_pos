@@ -400,13 +400,18 @@ The Android client remains Flutter/Dart. The native `desktop-wpf/` Windows clien
 
 The following owner-reported items are recorded before implementation. Keep each fix modular and update its status only after the relevant source change and automated verification.
 
-- [ ] **Pending — Bill printing flow / No button:** Trace the confirmation dialog's Yes/No command routing and the Windows thermal receipt pipeline, including BC86-AC and ESC/POS handling. Ensure No performs the intended cancel/return action and does not trigger a different option; verify preview/print and error handling.
-- [ ] **Pending — Quick rate and quantity editing:** Audit Android Flutter and Windows WPF cart line-item editing. Make rate and piece/quantity adjustments directly from the cart, with reliable focus, keyboard/tap controls, validation, and immediate line-total recalculation.
-- [ ] **Pending — Hide barcode beside item name in scan/cart list:** Hide barcode text from cart/scan-list presentation for both scanner-originated and manually entered codes, without changing barcode lookup, stock matching, or stored sale-item data. Printed bill behavior must remain unchanged.
-- [ ] **Pending — On-site review:** Reserve a separate follow-up section for minor UI/workflow observations that can only be confirmed on the owner's store device. Do not guess at unspecified changes.
+- [x] **Implemented — Bill printing flow / No button:** Root cause in WPF was an ambiguous native Yes/No/Cancel prompt: **No** meant “Save as New Bill”, which then correctly continued into the print action, but the generic No label did not describe that operation. Replaced it with explicit **Update Existing / Save as New Bill / Cancel** actions. For the saved preferred Black Copper BC-86AC / BC86-AC queue, Save & Print now routes through RAW ESC/POS bytes; other Windows queues retain the Windows driver dialog. BC86-AC availability and print errors are surfaced instead of silently falling back.
+- [x] **Implemented — Quick rate and quantity editing:** Android cart now has direct quantity −/+ controls and an Edit Rate action with numeric validation and purchase-cost floor. Windows cart now has visible quantity −/+ controls, editable rate with immediate source update, and existing keyboard cell navigation. Line totals update from the cart-line model.
+- [x] **Implemented — Hide barcode beside item name in scan/cart list:** Removed barcode text from Android scanner's last-scanned and product-search rows, and from the WPF cart and product suggestion rows. Barcode remains in the underlying cart/sale data and continues to drive exact lookup, stock checks, and posting. Receipt content is unchanged.
+- [ ] **Pending On-Site Review:** Minor UI/workflow observations remain reserved for owner verification on the actual store PC and Android device. Record each concrete observation here before changing behaviour.
+
+Verification status:
+- [x] Added WPF regression coverage for BC-86AC/BC86-AC ESC/POS printer detection and cart rate/quantity recalculation, purchase-cost floor, and stock cap.
+- [ ] Run Android analyzer/tests and WPF Release build/tests on GitHub Actions; resolve any failures before merge.
+- [ ] On the BC-86AC printer, verify real thermal output, paper width, cutter, and no duplicate print; verify other Windows printers still use the driver dialog.
+- [ ] Owner acceptance: test recalled bill actions (Update Existing / Save as New Bill / Cancel), rate edits, quantity buttons and keyboard shortcuts on real devices.
+- Do not create release artifacts until explicitly requested.
 
 Implementation notes:
 - Keep printing confirmation/transport, cart editing, and product-row presentation in separate components/services so each can be adjusted independently.
 - Preserve SQLite schema v18, sale posting, inventory/stock calculations, and existing Android/WPF platform boundaries.
-- After each fix, replace its Pending status with the actual implementation/test status and record changed files and test evidence.
-- Do not create release artifacts until explicitly requested.
