@@ -16,8 +16,7 @@ public static class MotionSpecs
     public static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(360);
     public static readonly TimeSpan HoldConfirm = TimeSpan.FromMilliseconds(1050);
     public const double MagneticTravel = 3.5;
-    public const bool ReducedMotion = false; // OS setting is read by MotionBehaviors.
-}
+    }
 
 /// <summary>
 /// Reusable, low-amplitude pointer and hold-to-confirm behaviours.
@@ -135,7 +134,7 @@ public static class MotionBehaviors
 
     private static void MagneticMouseMove(object sender, MouseEventArgs e)
     {
-        if (sender is not Button button) return;
+        if (sender is not Button button || ReducedMotion) return;
         var state = State(button);
         var p = e.GetPosition(button);
         var dx = (p.X - button.ActualWidth / 2) / Math.Max(1, button.ActualWidth);
@@ -212,7 +211,7 @@ public static class MotionBehaviors
 
     private static void HoldMouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not Button button || ReducedMotion) return;
+        if (sender is not Button button) return;
         var state = State(button);
         if (state.Timer?.IsEnabled == true) ResetHold(button);
         e.Handled = true;
