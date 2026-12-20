@@ -450,10 +450,10 @@ Architecture & Engineering Requirements:
 
 Implementation tracking:
 - [x] Motion tokens and reduced-motion/low-end-device policy added for Flutter and WPF.
-- [x] Toggle Squash and Tab Pill Glide implemented as reusable Flutter widgets; no matching live toggle/tab strip exists in the current POS screens, so no unrelated controls were invented.
+- [x] Toggle Squash implemented on the Android purchase retail-price option and WPF inventory/purchase checkboxes. Tab Pill Glide implemented on Android Sales Report period filters and WPF Customers/Suppliers tabs.
 - [x] Hold to Confirm implemented on Android cart-item removal and inventory product deletion, and Windows remove-selected/clear-bill actions.
 - [x] Magnetic Button implemented on Android Checkout / Print and as a low-travel hover behaviour for Windows buttons.
-- [x] Skeleton Handoff with shimmer, geometry-matched inventory placeholders, cross-fade and staggered row reveal implemented for Android inventory.
+- [x] Skeleton Handoff with shimmer, geometry-matched inventory placeholders, cross-fade and staggered row reveal implemented for Android inventory; WPF Inventory uses a pulsing skeleton overlay during its initial catalog load.
 - [x] Button to Progress implemented for Android manual sync (estimated fill capped before completion, 100% success, retry state/error rollback) and Windows Save & Print / Save Only buttons (inline indeterminate progress, restored on success or error).
 - [x] Origin-Aware Menu implemented for Android inventory, sales history and customer ledger action menus; menus are positioned from the invoking control.
 - [x] Search Expand implemented for Android inventory search. Windows barcode scanner input intentionally remains permanently visible/focused rather than collapsing, preserving scanner-first checkout.
@@ -469,12 +469,12 @@ Implementation tracking:
 - Windows: `desktop-wpf/Motion/MotionBehaviors.cs` — `MotionSpecs`, attached magnetic hover, hold-to-confirm progress fill/cancel, reduced-motion handling, and inline action-progress state. Existing keyboard shortcuts and scanner text input are not intercepted by motion handlers.
 - Flutter accessibility/low-end fallback: `MediaQuery.disableAnimations` or `MotionSpecs.forceReducedMotion` disables decorative movement/shimmer and uses immediate transitions; hold-to-confirm still requires the full hold interval as a safety guard.
 - WPF accessibility/low-end fallback: OS client-area/minimize animation preferences or `MotionSpecs.ForceReducedMotion` disable magnetic movement and hold-progress fill; hold-to-confirm still requires the full hold interval. Checkout progress remains visible but does not animate.
-- Android integration: `lib/sales_screen.dart`, `lib/inventory_screen.dart`, `lib/dashboard_screen.dart`, `lib/history_screen.dart`, `lib/customer_history_screen.dart`.
-- Windows integration: `desktop-wpf/MainWindow.xaml`, `desktop-wpf/MainWindow.xaml.cs`.
+- Android integration: `lib/sales_screen.dart`, `lib/inventory_screen.dart`, `lib/dashboard_screen.dart`, `lib/history_screen.dart`, `lib/customer_history_screen.dart`, `lib/purchase_screen.dart`, `lib/sales_report_screen.dart`.
+- Windows integration: `desktop-wpf/MainWindow.xaml`, `desktop-wpf/MainWindow.xaml.cs`, `desktop-wpf/InventoryWindow.cs`, `desktop-wpf/PurchasesWindow.cs`, `desktop-wpf/PartiesWindow.cs`.
 - Tests: `test/motion_widgets_test.dart`; `desktop-wpf.Tests/WindowsPrintingAndWholesaleUiTests.cs`.
 
 **Existing UI availability / intentional non-integration**
-- The current Android and Windows POS do not expose a GST/offline toggle, Sales/Inventory/Khata tab strip, margin/tax slider, favorite/pinned item state, or WPF context-menu surface in the target cashier flow. Reusable Flutter widgets are ready for those future controls; do not add artificial controls just to demonstrate an animation.
+- The current POS has a purchase retail-price toggle and sales-report/party tabs, now animated. It does not expose a GST/offline mode toggle, margin/tax sliders, or favorite/pinned item data; reusable widgets are ready if those controls are added later. No WPF row context-menu surface exists in the cashier screen; do not fabricate one.
 - Windows scanner search stays expanded at all times by design. Hiding/collapsing it would risk delaying barcode-wedge input and scanner focus.
 - WPF uses native Windows menu placement for any future ContextMenu; no existing WPF row context menu was found in the cashier screen.
 - No animation is inserted into barcode parsing, sale posting, Firebase/Drive data operations, ESC/POS byte generation, or printer dispatch itself. Only their initiating controls show non-blocking progress.
