@@ -34,6 +34,7 @@ public static class MotionBehaviors
         public DispatcherTimer? Timer { get; set; }
         public bool Completed { get; set; }
         public Button? Owner { get; set; }
+        public bool OriginalToolTipCaptured { get; set; }
     }
 
     private static readonly ConditionalWeakTable<Button, ButtonState> States = new();
@@ -96,7 +97,7 @@ public static class MotionBehaviors
 
     private static void MagneticMouseMove(object sender, MouseEventArgs e)
     {
-        if (sender is not Button button || ReducedMotion) return;
+        if (sender is not Button button) return;
         var state = State(button);
         var p = e.GetPosition(button);
         var dx = (p.X - button.ActualWidth / 2) / Math.Max(1, button.ActualWidth);
@@ -142,27 +143,27 @@ public static class MotionBehaviors
 
     private static void HoldMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not Button button || !button.IsEnabled || ReducedMotion) return;
+        if (sender is not Button button || !button.IsEnabled) return;
         var state = State(button);
         state.OriginalBackground ??= button.Background;
-        state.OriginalToolTip ??= button.ToolTip;
+        if (!state.OriginalToolTipCaptured) { state.OriginalToolTip = button.ToolTip; state.OriginalToolTipCaptured = true; }
         state.Completed = false;
         state.Watch.Restart();
         button.CaptureMouse();
-        state.Timer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        state.Timer.Tick -= HoldTick;
-        state.Timer.Tick += HoldTick;
+        if (state.Timer is null)
+        {
+            state.Timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+            state.Timer.Tick += (_, _) => HoldTick(button);
+        }
         state.Timer.Start();
         e.Handled = true;
     }
 
-    private static void HoldTick(object? sender, EventArgs e)
+    private static void HoldTick(Button button)
     {
-        if (sender is not DispatcherTimer timer) return;
-        var state = States.Select(x => x.Value).FirstOrDefault(x => ReferenceEquals(x.Timer, timer));
-        if (state?.Owner is not Button button) { timer.Stop(); return; }
+        var state = State(button);
         var progress = Math.Clamp(state.Watch.Elapsed.TotalMilliseconds / MotionSpecs.HoldConfirm.TotalMilliseconds, 0, 1);
-        ApplyProgress(button, state, progress);
+        if (!ReducedMotion) ApplyProgress(button, state, progress);
         if (progress < 1) return;
         state.Completed = true;
         timer.Stop();
