@@ -1,11 +1,13 @@
 <Window x:Class="KhanBabaPos.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:motion="clr-namespace:KhanBabaPos.Wpf"
         Title="Khan Baba POS" Width="1360" Height="860" MinWidth="760" MinHeight="560"
         WindowStartupLocation="Manual" Background="#F3F6F4"
         Loaded="Window_Loaded" PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>
         <Style TargetType="Button">
+            <Setter Property="motion:MotionBehaviors.IsMagnetic" Value="True"/>
             <Setter Property="Padding" Value="12,9"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -247,8 +249,10 @@
                             </DataGrid.Columns>
                         </DataGrid>
                         <DockPanel Grid.Row="2" Margin="0,10,0,0">
-                            <Button Content="Remove selected • Ctrl+Del" Click="RemoveSelected_Click" Margin="0"/>
-                            <Button Content="Clear bill • Ctrl+Shift+Del" Click="ClearBill_Click" DockPanel.Dock="Right" Margin="8,0,0,0"/>
+                            <Button Content="Remove selected • Ctrl+Del" Click="RemoveSelected_Click" Margin="0"
+                                    motion:MotionBehaviors.HoldToConfirm="True" ToolTip="Press and hold to remove selected item"/>
+                            <Button Content="Clear bill • Ctrl+Shift+Del" Click="ClearBill_Click" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                    motion:MotionBehaviors.HoldToConfirm="True" ToolTip="Press and hold to clear the current bill"/>
                         </DockPanel>
                     </Grid>
                 </Border>
