@@ -473,6 +473,19 @@ Implementation tracking:
 - Windows integration: `desktop-wpf/MainWindow.xaml`, `desktop-wpf/MainWindow.xaml.cs`, `desktop-wpf/InventoryWindow.cs`, `desktop-wpf/PurchasesWindow.cs`, `desktop-wpf/PartiesWindow.cs`.
 - Tests: `test/motion_widgets_test.dart`; `desktop-wpf.Tests/WindowsPrintingAndWholesaleUiTests.cs`.
 
+### Placement checklist — where each transition fits
+
+1. **Toggle Squash:** Android Purchase → “Update retail sale price too”; Windows Inventory → “Show inactive” and Purchases → “Update retail sale price too”. Reuse for future GST/offline/sync toggles.
+2. **Hold to Confirm:** Android cart item Remove and Inventory product Delete; Windows Remove selected and Clear bill. Keep the 1.05-second hold safety guard.
+3. **Magnetic Button:** Android Checkout / Print CTA; Windows cashier buttons, especially Save & Print and Save Only.
+4. **Tab Pill Glide:** Android Sales Reports Daily / Monthly / Yearly / Date Range; Windows Parties Customers / Suppliers tabs.
+5. **Skeleton Handoff:** Android Inventory product catalog and Windows Inventory initial catalog load. Reuse for future stock/report/sync loading surfaces.
+6. **Button to Progress:** Android dashboard manual store sync; Windows Save & Print / Save Only. Use the same pattern for future backup/export actions.
+7. **Origin-Aware Menu:** Android Inventory Edit/Delete, Sales History Reprint/Return, and Customer Ledger complete-history actions. WPF currently relies on native menu placement where a ContextMenu is later introduced.
+8. **Search Expand:** Android Inventory product name/barcode search. Keep Windows New Sale ScannerBox always visible to protect keyboard-wedge focus and fast scan entry.
+9. **Velocity Tilt:** Future discount, margin, quantity or tax slider value bubbles; no matching slider currently exists, so do not add one just to show the effect.
+10. **Liquid Heart:** Future favorite/pinned fast-moving products or starred suppliers; no persisted favorite state currently exists, so do not add a fake favorite action.
+
 **Existing UI availability / intentional non-integration**
 - The current POS has a purchase retail-price toggle and sales-report/party tabs, now animated. It does not expose a GST/offline mode toggle, margin/tax sliders, or favorite/pinned item data; reusable widgets are ready if those controls are added later. No WPF row context-menu surface exists in the cashier screen; do not fabricate one.
 - Windows scanner search stays expanded at all times by design. Hiding/collapsing it would risk delaying barcode-wedge input and scanner focus.
