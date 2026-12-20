@@ -283,8 +283,8 @@ class _StaggeredRevealState extends State<StaggeredReveal> {
   @override
   Widget build(BuildContext context) {
     if (MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(context)) return widget.child;
-    return AnimatedOpacity(
-      opacity: _visible ? 1 : 0,
+    return AnimatedScale(
+      scale: _visible ? 1 : .97,
       duration: MotionSpecs.duration(context, MotionSpecs.standard),
       child: AnimatedSlide(
         offset: _visible ? Offset.zero : const Offset(0, .035),
