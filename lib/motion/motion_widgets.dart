@@ -55,19 +55,49 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
   }
   void _cancel([Object? _]) { if (!_fired) _hold.reverse(); }
   @override
-  Widget build(BuildContext c) => GestureDetector(
-    onTapDown: _start, onTapUp: (_) => _cancel(), onTapCancel: _cancel,
-    child: AnimatedBuilder(animation: _hold, builder: (_, __) {
-      final progress = MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(c) ? 0.0 : _hold.value;
-      final face = widget.compact
-          ? SizedBox(width: 42, height: 42, child: Center(child: Icon(Icons.delete_outline, color: widget.color)))
-          : OutlinedButton.icon(onPressed: null, icon: Icon(Icons.warning_amber, color: widget.color), label: Text('Hold: ${widget.label}', style: TextStyle(color: widget.color)));
-      return Stack(alignment: Alignment.centerLeft, children: [
-        face,
-        Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Align(alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(widthFactor: progress, child: ColoredBox(color: widget.color.withValues(alpha: .22)))))),
-      ]));
-    }));
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: _start,
+      onTapUp: (_) => _cancel(),
+      onTapCancel: _cancel,
+      child: AnimatedBuilder(
+        animation: _hold,
+        builder: (context, _) {
+          final reduced = MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(context);
+          final progress = reduced ? 0.0 : _hold.value;
+          final face = widget.compact
+              ? SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: Center(child: Icon(Icons.delete_outline, color: widget.color)),
+                )
+              : OutlinedButton.icon(
+                  onPressed: null,
+                  icon: Icon(Icons.warning_amber, color: widget.color),
+                  label: Text('Hold: ${widget.label}', style: TextStyle(color: widget.color)),
+                );
+          return Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              face,
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: progress,
+                      child: ColoredBox(color: widget.color.withValues(alpha: .22)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class MagneticButton extends StatefulWidget {
