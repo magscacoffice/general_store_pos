@@ -55,13 +55,14 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
   Widget build(BuildContext c) => GestureDetector(
     onTapDown: _start, onTapUp: (_) => _cancel(), onTapCancel: _cancel,
     child: AnimatedBuilder(animation: _hold, builder: (_, __) {
+      final progress = MediaQuery.disableAnimationsOf(c) ? 0.0 : _hold.value;
       final face = widget.compact
           ? SizedBox(width: 42, height: 42, child: Center(child: Icon(Icons.delete_outline, color: widget.color)))
           : OutlinedButton.icon(onPressed: null, icon: Icon(Icons.warning_amber, color: widget.color), label: Text('Hold: ${widget.label}', style: TextStyle(color: widget.color)));
       return Stack(alignment: Alignment.centerLeft, children: [
         face,
         Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Align(alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(widthFactor: _hold.value, child: ColoredBox(color: widget.color.withValues(alpha: .22))))))
+          child: FractionallySizedBox(widthFactor: progress, child: ColoredBox(color: widget.color.withValues(alpha: .22))))))
       ]);
     }));
 }
@@ -79,6 +80,7 @@ class _MagneticButtonState extends State<MagneticButton> {
   @override
   Widget build(BuildContext c) => MouseRegion(
     onHover: (e) {
+      if (MediaQuery.disableAnimationsOf(c)) return;
       final b = context.findRenderObject() as RenderBox?;
       if (b == null || !b.hasSize) return;
       final p = b.globalToLocal(e.position) - b.size.center(Offset.zero);
@@ -349,7 +351,7 @@ class _VelocityTiltSliderState extends State<VelocityTiltSlider> {
         final now = DateTime.now();
         final dt = _lastTime == null ? .016 : math.max(.008, now.difference(_lastTime!).inMicroseconds / 1000000);
         final velocity = (v - _lastValue) / dt;
-        setState(() => _tilt = (velocity * .018).clamp(-.22, .22).toDouble());
+        setState(() => _tilt = MediaQuery.disableAnimationsOf(c) ? 0 : (velocity * .018).clamp(-.22, .22).toDouble());
         _lastValue = v; _lastTime = now; widget.onChanged(v);
       }, onChangeEnd: (_) => setState(() => _tilt = 0)),
   ]);
