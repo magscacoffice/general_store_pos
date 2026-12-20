@@ -175,7 +175,6 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#20342D"/>
-                                                <TextBlock Text="{Binding Barcode}" FontSize="11" Foreground="#77847D"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" HorizontalAlignment="Right">
                                                 <TextBlock Text="{Binding Price, StringFormat=N2}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
@@ -226,11 +225,24 @@
                                   PreparingCellForEdit="CartGrid_PreparingCellForEdit"
                                   CellEditEnding="CartGrid_CellEditEnding">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="82" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Item" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
                                 <DataGridTextColumn Header="Qty (F11/F12)" Binding="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="52"/>
                                 <DataGridTextColumn Header="Unit" Binding="{Binding StockUnit}" Width="52" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Rate" Binding="{Binding Price, StringFormat=N2, UpdateSourceTrigger=LostFocus}" Width="72"/>
+                                <DataGridTextColumn Header="Rate" Binding="{Binding Price, StringFormat=N2, UpdateSourceTrigger=PropertyChanged}" Width="82"/>
+                                <DataGridTemplateColumn Header="−" Width="34">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="−" Padding="4,0" Click="DecreaseCartQuantity_Click" ToolTip="Decrease quantity"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="+" Width="34">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="+" Padding="4,0" Click="IncreaseCartQuantity_Click" ToolTip="Increase quantity"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Amount" Binding="{Binding LineTotal, StringFormat=N2}" Width="82" IsReadOnly="True"/>
                             </DataGrid.Columns>
                         </DataGrid>
