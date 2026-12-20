@@ -82,7 +82,7 @@ class _MagneticButtonState extends State<MagneticButton> {
       final b = context.findRenderObject() as RenderBox?;
       if (b == null || !b.hasSize) return;
       final p = b.globalToLocal(e.position) - b.size.center(Offset.zero);
-      setState(() => _offset = Offset((p.dx / b.size.width * 5).clamp(-4, 4), (p.dy / b.size.height * 5).clamp(-4, 4)));
+      setState(() => _offset = Offset((p.dx / b.size.width * 5).clamp(-4, 4).toDouble(), (p.dy / b.size.height * 5).clamp(-4, 4).toDouble()));
     },
     onExit: (_) => setState(() => _offset = Offset.zero),
     child: AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.quick), curve: Curves.easeOutCubic,
@@ -233,7 +233,7 @@ class _VelocityTiltSliderState extends State<VelocityTiltSlider> {
         final now = DateTime.now();
         final dt = _lastTime == null ? .016 : math.max(.008, now.difference(_lastTime!).inMicroseconds / 1000000);
         final velocity = (v - _lastValue) / dt;
-        setState(() => _tilt = (velocity * .018).clamp(-.22, .22));
+        setState(() => _tilt = (velocity * .018).clamp(-.22, .22).toDouble());
         _lastValue = v; _lastTime = now; widget.onChanged(v);
       }, onChangeEnd: (_) => setState(() => _tilt = 0)),
   ]);
