@@ -324,7 +324,7 @@ class _SearchExpandState extends State<SearchExpand> {
     curve: Curves.easeOutCubic, width: _expanded ? 230 : 44,
     child: _expanded ? TextField(controller: _controller, focusNode: _focus, autofocus: true,
       decoration: InputDecoration(isDense: true, hintText: widget.hintText, suffixIcon: IconButton(icon: const Icon(Icons.close),
-        onPressed: () { _controller.clear(); _focus.unfocus(); setState(() => _expanded = false); })),
+        onPressed: () { _controller.clear(); _focus.unfocus(); widget.onChanged?.call(''); setState(() => _expanded = false); })),
       onChanged: widget.onChanged, onSubmitted: widget.onSubmitted ?? (_) {})
     : IconButton(tooltip: 'Search item', icon: const Icon(Icons.search), onPressed: () => setState(() => _expanded = true)));
 }
