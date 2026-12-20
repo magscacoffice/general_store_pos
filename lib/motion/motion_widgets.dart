@@ -224,12 +224,9 @@ class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProv
       tween: Tween<double>(begin: 0, end: 1),
       duration: MotionSpecs.duration(context, MotionSpecs.standard),
       curve: Curves.easeOutCubic,
-      builder: (context, value, child) => Opacity(
-        opacity: value,
-        child: Transform.translate(
-          offset: Offset(0, (1 - value) * 5),
-          child: child,
-        ),
+      builder: (context, value, child) => Transform.translate(
+        offset: Offset(0, (1 - value) * 5),
+        child: Transform.scale(scale: .985 + (.015 * value), child: child),
       ),
       child: widget.child,
     );
@@ -237,6 +234,20 @@ class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProv
     return AnimatedSwitcher(
       duration: MotionSpecs.duration(context, MotionSpecs.standard),
       switchInCurve: Curves.easeOutCubic,
+      transitionBuilder: (child, animation) {
+        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        return ClipRect(
+          child: SizeTransition(
+            axis: Axis.vertical,
+            axisAlignment: -1,
+            sizeFactor: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(begin: const Offset(0, .035), end: Offset.zero).animate(curved),
+              child: child,
+            ),
+          ),
+        );
+      },
       child: widget.loading ? loadingView : loadedView,
     );
   }
@@ -328,7 +339,8 @@ class _ActionProgressButtonState extends State<ActionProgressButton> {
   Widget build(BuildContext c) => AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.standard),
     width: _state == MotionActionState.running ? 190 : null,
     child: FilledButton(onPressed: _state == MotionActionState.running ? null : _run,
-      child: AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.quick), child: switch (_state) {
+      child: AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.quick), transitionBuilder: (child, animation) => ScaleTransition(
+        scale: animation, child: SizeTransition(axis: Axis.horizontal, sizeFactor: animation, child: child)), child: switch (_state) {
         MotionActionState.running => SizedBox(key: const ValueKey('progress'), height: 18, width: 120,
           child: LinearProgressIndicator(value: _progress, minHeight: 4)),
         MotionActionState.success => const Icon(Icons.check_circle, key: ValueKey('success')),
