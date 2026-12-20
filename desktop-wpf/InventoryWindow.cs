@@ -74,7 +74,7 @@ public sealed class InventoryWindow : Window
         var actions = new StackPanel { Orientation=Orientation.Horizontal };
         var edit=MakeButton("Edit"); edit.Click+=async (_,_)=>await EditAsync();
         var toggle=MakeButton("Toggle Active"); toggle.Click+=async (_,_)=>await ToggleAsync();
-        var delete=MakeButton("Delete"); delete.Click+=async (_,_)=>await DeleteAsync();
+        var delete=MakeButton("Hold to Delete"); delete.ToolTip="Press and hold for 1.05 seconds. Products with stock/history remain protected."; MotionBehaviors.SetHoldToConfirm(delete,true); delete.Click+=async (_,_)=>await DeleteAsync();
         actions.Children.Add(edit); actions.Children.Add(toggle); actions.Children.Add(delete);
         DockPanel.SetDock(actions,Dock.Right); footer.Children.Add(actions);
         DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
@@ -95,11 +95,17 @@ public sealed class InventoryWindow : Window
         return root;
     }
 
-    private static Button MakeButton(string text) => new() {
-        Content=text, Padding=new Thickness(12,8,12,8), Margin=new Thickness(6,0,0,0),
-        Background=System.Windows.Media.Brushes.White, BorderBrush=System.Windows.Media.Brushes.LightGray,
-        Cursor=System.Windows.Input.Cursors.Hand
-    };
+    private static Button MakeButton(string text)
+    {
+        var button = new Button
+        {
+            Content=text, Padding=new Thickness(12,8,12,8), Margin=new Thickness(6,0,0,0),
+            Background=System.Windows.Media.Brushes.White, BorderBrush=System.Windows.Media.Brushes.LightGray,
+            Cursor=System.Windows.Input.Cursors.Hand
+        };
+        MotionBehaviors.SetIsMagnetic(button, true);
+        return button;
+    }
 
     private async Task LoadAsync()
     {
@@ -148,8 +154,6 @@ public sealed class InventoryWindow : Window
     private async Task DeleteAsync()
     {
         if(_grid.SelectedItem is not InventoryProduct selected) return;
-        if(MessageBox.Show($"'{selected.Name}' delete karna hai? Stock ya sale/purchase history honay par delete allow nahi hoga.",
-            "Confirm delete",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes) return;
         try { await _service.DeleteAsync(selected.Id); await LoadAsync(); }
         catch(Exception ex) { MessageBox.Show(ex.Message,"Product could not be deleted",MessageBoxButton.OK,MessageBoxImage.Warning); }
     }
