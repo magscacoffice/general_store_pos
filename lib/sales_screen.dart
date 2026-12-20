@@ -693,6 +693,71 @@ class SalesScreenState extends State<SalesScreen> {
     }
   }
 
+  Future<void> _editRate(int index) async {
+    final item = cart[index];
+    final controller = TextEditingController(
+      text: ((item['salePrice'] as num?)?.toDouble() ?? 0).toString(),
+    );
+    try {
+      final updatedRate = await showDialog<double>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Rate: ${item['name']}'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Per piece rate (Rs.)'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                final value = double.tryParse(controller.text.trim());
+                final cost = (item['purchasePrice'] as num?)?.toDouble() ?? 0;
+                if (value == null || !value.isFinite || value < cost) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(content: Text('Rate purchase cost (Rs. $cost) se kam nahi ho sakta.')),
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, value);
+              },
+              child: const Text('Save Rate'),
+            ),
+          ],
+        ),
+      );
+      if (updatedRate != null && mounted && index < cart.length) {
+        setState(() => cart[index]['salePrice'] = updatedRate);
+      }
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _adjustCartQuantity(int index, int delta) async {
+    if (index < 0 || index >= cart.length) return;
+    final current = (cart[index]['quantity'] as num?)?.toInt() ?? 1;
+    if (delta < 0) {
+      if (current <= 1) return;
+      setState(() => cart[index]['quantity'] = current - 1);
+      return;
+    }
+    final barcode = cart[index]['barcode']?.toString() ?? '';
+    final products = await DBHelper.getProducts();
+    if (!mounted || index >= cart.length) return;
+    final matches = products.where((p) => p['barcode']?.toString() == barcode);
+    final stock = matches.isEmpty ? current : (matches.first['quantity'] as num?)?.toInt() ?? current;
+    if (current >= stock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Available stock sirf $stock hai.')),
+      );
+      return;
+    }
+    setState(() => cart[index]['quantity'] = current + 1);
+  }
+
   Future<void> _editQuantity(int index) async {
     final currentQuantity = (cart[index]['quantity'] as num?)?.toInt() ?? 1;
     final controller = TextEditingController(text: currentQuantity.toString());
@@ -1132,11 +1197,14 @@ class SalesScreenState extends State<SalesScreen> {
                   subtitle: Text('Rate: Rs. ${item['salePrice']} per ${item['stockUnit'] ?? 'pcs'}  |  Qty: ${item['quantity']} ${item['stockUnit'] ?? 'pcs'}  |  Amount: Rs. ${((item['salePrice'] as num).toDouble() * (item['quantity'] as num).toInt()).toStringAsFixed(2)}'),
                   trailing: Wrap(
                     spacing: 0,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      IconButton(tooltip: 'Edit quantity', icon: const Icon(Icons.numbers, color: Colors.deepOrange), onPressed: () => _editQuantity(index)),
+                      IconButton(tooltip: 'Decrease quantity', icon: const Icon(Icons.remove_circle_outline), onPressed: () => _adjustCartQuantity(index, -1)),
+                      Text('${item['quantity']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      IconButton(tooltip: 'Increase quantity', icon: const Icon(Icons.add_circle_outline), onPressed: () => _adjustCartQuantity(index, 1)),
+                      IconButton(tooltip: 'Edit rate', icon: const Icon(Icons.edit_outlined, color: Colors.teal), onPressed: () => _editRate(index)),
                       IconButton(tooltip: 'Remove item', icon: const Icon(Icons.delete, color: Colors.red), onPressed: () {
                         setState(() => cart.removeAt(index));
-
                       }),
                     ],
                   ),
