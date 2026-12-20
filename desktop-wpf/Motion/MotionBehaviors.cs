@@ -29,6 +29,7 @@ public static class MotionBehaviors
     {
         public TranslateTransform Translation { get; } = new();
         public Brush? OriginalBackground { get; set; }
+        public object? OriginalToolTip { get; set; }
         public Stopwatch Watch { get; } = new();
         public DispatcherTimer? Timer { get; set; }
         public bool Completed { get; set; }
@@ -56,7 +57,7 @@ public static class MotionBehaviors
 
     private static ButtonState State(Button button)
     {
-        var state = States.GetOrCreateValue(button);
+        var state = States.GetValue(button, _ => new ButtonState());
         if (!ReferenceEquals(button.RenderTransform, state.Translation))
         {
             if (button.RenderTransform is Transform existing && existing != Transform.Identity)
@@ -142,6 +143,7 @@ public static class MotionBehaviors
         if (sender is not Button button || !button.IsEnabled || ReducedMotion) return;
         var state = State(button);
         state.OriginalBackground ??= button.Background;
+        state.OriginalToolTip ??= button.ToolTip;
         state.Completed = false;
         state.Watch.Restart();
         button.CaptureMouse();
@@ -170,7 +172,7 @@ public static class MotionBehaviors
 
     private static void HoldMouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not Button button) return;
+        if (sender is not Button button || ReducedMotion) return;
         var state = State(button);
         if (state.Timer?.IsEnabled == true) ResetHold(button);
         e.Handled = true;
@@ -210,6 +212,6 @@ public static class MotionBehaviors
     private static void RestoreBackground(Button button, ButtonState state)
     {
         if (state.OriginalBackground is not null) button.Background = state.OriginalBackground;
-        button.ToolTip = null;
+        button.ToolTip = state.OriginalToolTip;
     }
 }
