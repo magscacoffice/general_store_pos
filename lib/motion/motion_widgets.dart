@@ -92,7 +92,7 @@ class _MagneticButtonState extends State<MagneticButton> {
 }
 
 class TabPillGlide extends StatefulWidget {
-  const TabPillGlide({super.key, required this.labels, required this.selectedIndex, required this.onSelected});
+  const TabPillGlide({super.key, required this.labels, required this.selectedIndex, required this.onSelected}) : assert(labels.length > 0);
   final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -102,8 +102,8 @@ class TabPillGlide extends StatefulWidget {
 
 class _TabPillGlideState extends State<TabPillGlide> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(vsync: this, duration: MotionSpecs.settle);
-  Animation<double> _leading = const AlwaysStoppedAnimation(0);
-  Animation<double> _trailing = const AlwaysStoppedAnimation(0);
+  Animation<double> _leading = const AlwaysStoppedAnimation<double>(0);
+  Animation<double> _trailing = const AlwaysStoppedAnimation<double>(0);
   double _availableWidth = 0;
   bool _initialized = false;
 
@@ -184,7 +184,12 @@ class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProv
             colors: [Colors.grey.shade300, Colors.grey.shade100, Colors.grey.shade300]).createShader(r),
           child: widget.placeholder ?? Column(children: List.generate(4, (_) => Container(height: 46, margin: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))))))
-      : KeyedSubtree(key: const ValueKey('loaded'), child: widget.child));
+      : TweenAnimationBuilder<double>(
+          key: const ValueKey('loaded'), tween: Tween(begin: 0, end: 1),
+          duration: MotionSpecs.duration(c, MotionSpecs.standard), curve: Curves.easeOutCubic,
+          builder: (context, value, child) => Opacity(opacity: value,
+            child: Transform.translate(offset: Offset(0, (1 - value) * 5), child: child)),
+          child: widget.child));
   }
 }
 
