@@ -1161,6 +1161,7 @@ class SalesScreenState extends State<SalesScreen> {
                       HoldToConfirmButton(
                         label: 'Remove',
                         color: Colors.red,
+                        compact: true,
                         onConfirmed: () {
                           if (mounted && index < cart.length) setState(() => cart.removeAt(index));
                         },
