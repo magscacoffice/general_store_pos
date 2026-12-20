@@ -117,10 +117,10 @@ class _TabPillGlideState extends State<TabPillGlide> with SingleTickerProviderSt
     final targetLeading = widget.selectedIndex * itemWidth;
     final targetTrailing = (widget.selectedIndex + 1) * itemWidth;
     if (!_initialized || !animate) {
+      _controller.stop();
       _leading = AlwaysStoppedAnimation(targetLeading);
       _trailing = AlwaysStoppedAnimation(targetTrailing);
       _initialized = true;
-      _controller.value = 1;
       return;
     }
     final fromLeading = _leading.value;
@@ -177,7 +177,7 @@ class SkeletonHandoff extends StatefulWidget {
 class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProviderStateMixin {
   late final AnimationController _shine = AnimationController(
     vsync: this, duration: const Duration(milliseconds: 1250),
-  )..repeat();
+  );
 
   @override
   void dispose() { _shine.dispose(); super.dispose(); }
@@ -185,8 +185,9 @@ class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     final reduced = MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(context);
-    if (reduced) {
+    if (!widget.loading || reduced) {
       _shine.stop();
+      _shine.value = 0;
     } else if (!_shine.isAnimating) {
       _shine.repeat();
     }
