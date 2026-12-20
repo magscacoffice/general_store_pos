@@ -74,7 +74,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onError: (error) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Sync failed: $error'), action: SnackBarAction(label: 'Retry', onPressed: () {})),
+                    SnackBar(content: Text('Sync failed: $error. Press Retry on the Sync control.')),
                   );
                 }
               },
