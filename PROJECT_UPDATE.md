@@ -416,3 +416,44 @@ Verification status:
 Implementation notes:
 - Keep printing confirmation/transport, cart editing, and product-row presentation in separate components/services so each can be adjusted independently.
 - Preserve SQLite schema v18, sale posting, inventory/stock calculations, and existing Android/WPF platform boundaries.
+## UI Motion System Upgrade — Client Prompt — 2026-12-20
+
+**Status: Pending implementation and verification.** Preserve this client brief as the source of truth; implement reusable, cashier-safe motion primitives for both Flutter Android and C#/.NET WPF Windows. Do not replace the requested interactions with generic instant swaps or default fades.
+
+You are upgrading the UI motion system for the **Khan Baba General Store POS** application (target both **Flutter** for Android and **C# / .NET WPF** for Windows desktop, supporting keyboard/barcode-scanner-first checkout, Firebase auth/sync, and 80mm thermal receipt workflows). Implement the exact 10 high-craft micro-interactions and transitions below—do NOT replace them with generic instant swaps or default fades:
+
+1. **Toggle Squash** (Settings, Tax/GST toggles, Offline/Sync mode switches):
+   - When toggled, the thumb/knob stretches along the X-axis as it slides across the track, then springs back to its rounded pill/circle shape with slight overshoot.
+2. **Hold to Confirm** (Destructive POS actions like Void Invoice, Delete Item, Clear Cart, Reverse Ledger Entry):
+   - Pressing and holding fills a progress indicator across the button over ~900–1200ms before executing. Releasing early smoothly drains the fill back to 0% without triggering the action.
+3. **Magnetic Button** (Primary Checkout / Print Receipt / Save CTA & pointer hover states on Desktop):
+   - On pointer hover (WPF/desktop or mouse-connected tablets), the button subtly translates toward the cursor while the text/icon label leans slightly further for parallax depth; reset cleanly on leave.
+4. **Tab Pill Glide** (POS mode tabs like Sales, Inventory, Khata/Ledger, Reports, or Day/Week/Month/Year filters):
+   - Active selection pill uses asymmetric leading/trailing motion so the front edge leads and the back edge catches up (spring/staggered physics) rather than a uniform linear slide.
+5. **Skeleton Handoff** (Product catalog, stock lists, Firebase sync, and report cards):
+   - Shimmering skeleton placeholders cross-fade/morph directly into loaded content with staggered reveal—no hard pop or abrupt layout jump.
+6. **Button to Progress** (Sync to Firebase, Export Report, Print/Backup actions):
+   - Triggering the action morphs the button bounds into an inline progress bar, fills to 100% (with clear error/retry rollback if failed), shows a brief completion state, and morphs back.
+7. **Origin-Aware Menu** (Row `...` actions for Edit Price, Barcode Reprint, Stock Adjust, Delete):
+   - Context menus and popovers anchor and scale/reveal directly from the exact clicked button's `transform-origin` / position, never from screen center.
+8. **Search Expand** (Top barcode/SKU/item search bar):
+   - Clicking the search icon unrolls/expands smoothly into the text input field while shifting adjacent controls aside without clipping; keep barcode scanner focus fast and unobstructed.
+9. **Velocity Tilt** (Discount %, quantity/margin sliders, tax sliders):
+   - The floating value bubble tilts/swings proportionally to drag velocity (clamped to safe angles) and settles upright when released.
+10. **Liquid Heart** (Favorite/pinned fast-moving items or starred suppliers):
+   - Toggling favorite fills the heart icon from bottom to top with a damped wave/slosh oscillation before settling solid.
+
+Architecture & Engineering Requirements:
+- Create a reusable motion/theme token layer (`MotionSpecs` / `Transitions`) with reduced-motion/low-end-device fallback support so older hardware stays responsive.
+- Keep cashier speed first: animations must be short, interruptible, and never block rapid barcode scans, `Enter`/`F2` checkout shortcuts, or thermal print triggers.
+- Provide clean, production-ready code for the requested stack first (Flutter widgets using `AnimationController`/springs/clippers and/or WPF `Storyboard`/composition/attached behaviors), plus a brief checklist of where each of the 10 transitions fits best inside Khan Baba General Store POS.
+
+Implementation tracking:
+- [ ] Motion tokens and reduced-motion/low-end-device policy for Flutter and WPF.
+- [ ] Toggle Squash, Hold to Confirm, Magnetic Button and Tab Pill Glide.
+- [ ] Skeleton Handoff and Button to Progress, including error/retry rollback.
+- [ ] Origin-Aware Menu and Search Expand.
+- [ ] Velocity Tilt and Liquid Heart.
+- [ ] Integrate only where the corresponding controls already exist; do not invent destructive actions, sliders, favorites, or menu affordances where the app has none.
+- [ ] Verify scan focus, Enter/F2 shortcuts, checkout latency, print triggering, reduced-motion behaviour, and both platform builds/tests.
+- [ ] Record each implemented transition, exact source files, and CI evidence below. Physical-device/peripheral acceptance remains a separate owner check.
