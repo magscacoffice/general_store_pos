@@ -17,6 +17,7 @@ import 'profit_loss_screen.dart';
 import 'party_screen.dart';
 import 'reminders_screen.dart';
 import 'update_manager.dart';
+import 'motion/motion_widgets.dart';
 
 class DashboardScreen extends StatefulWidget {
   final String role;
@@ -59,15 +60,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           if (!DBHelper.localOnlyMode) ...[
-            IconButton(
-              tooltip: 'Sync store data',
-              icon: const Icon(Icons.sync),
-              onPressed: () async {
+            ActionProgressButton(
+              label: 'Sync',
+              action: () async {
                 await DBHelper.syncAllData();
                 final pending = await DBHelper.getPendingSyncCount();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('Sync check complete. Pending uploads: $pending')),
+                  );
+                }
+              },
+              onError: (error) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Sync failed: $error'), action: SnackBarAction(label: 'Retry', onPressed: () {})),
                   );
                 }
               },
