@@ -33,6 +33,7 @@ public static class MotionBehaviors
         public Stopwatch Watch { get; } = new();
         public DispatcherTimer? Timer { get; set; }
         public bool Completed { get; set; }
+        public Button? Owner { get; set; }
     }
 
     private static readonly ConditionalWeakTable<Button, ButtonState> States = new();
@@ -58,6 +59,7 @@ public static class MotionBehaviors
     private static ButtonState State(Button button)
     {
         var state = States.GetValue(button, _ => new ButtonState());
+        state.Owner = button;
         if (!ReferenceEquals(button.RenderTransform, state.Translation))
         {
             if (button.RenderTransform is Transform existing && existing != Transform.Identity)
@@ -157,9 +159,8 @@ public static class MotionBehaviors
     private static void HoldTick(object? sender, EventArgs e)
     {
         if (sender is not DispatcherTimer timer) return;
-        var pair = States.FirstOrDefault(x => ReferenceEquals(x.Value.Timer, timer));
-        if (pair.Key is not Button button) { timer.Stop(); return; }
-        var state = pair.Value;
+        var state = States.Select(x => x.Value).FirstOrDefault(x => ReferenceEquals(x.Timer, timer));
+        if (state?.Owner is not Button button) { timer.Stop(); return; }
         var progress = Math.Clamp(state.Watch.Elapsed.TotalMilliseconds / MotionSpecs.HoldConfirm.TotalMilliseconds, 0, 1);
         ApplyProgress(button, state, progress);
         if (progress < 1) return;
