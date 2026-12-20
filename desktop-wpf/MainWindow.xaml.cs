@@ -856,6 +856,55 @@ public partial class MainWindow : Window
         }
     }
 
+    private void DecreaseCartQuantity_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: CartLine line })
+            line.Quantity = Math.Max(1, line.Quantity - 1);
+        FocusScanner();
+    }
+
+    private void IncreaseCartQuantity_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: CartLine line })
+        {
+            if (line.Quantity >= line.AvailableStock)
+            {
+                MessageBox.Show("Available stock sirf " + line.AvailableStock + " " + line.StockUnit + " hai.",
+                    "Stock limit", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            line.Quantity++;
+        }
+        FocusScanner();
+    }
+
+    private static MessageBoxResult ShowRecallBillChoice(Window owner, int saleId)
+    {
+        var dialog = new Window
+        {
+            Title = "Recalled bill action", Owner = owner, Width = 470, Height = 205,
+            ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = Brushes.White
+        };
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Bill #" + saleId + " is recalled. Choose exactly what to do:",
+            TextWrapping = TextWrapping.Wrap, FontSize = 15, Margin = new Thickness(0, 0, 0, 16)
+        });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var update = new Button { Content = "Update Existing", MinWidth = 112, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 6, 8, 6) };
+        var saveNew = new Button { Content = "Save as New Bill", MinWidth = 112, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 6, 8, 6) };
+        var cancel = new Button { Content = "Cancel", MinWidth = 76, Padding = new Thickness(8, 6, 8, 6) };
+        update.Click += (_, _) => { dialog.DialogResult = true; };
+        saveNew.Click += (_, _) => { dialog.Tag = MessageBoxResult.No; dialog.DialogResult = true; };
+        cancel.Click += (_, _) => { dialog.DialogResult = false; };
+        buttons.Children.Add(update); buttons.Children.Add(saveNew); buttons.Children.Add(cancel);
+        panel.Children.Add(buttons); dialog.Content = panel;
+        var accepted = dialog.ShowDialog() == true;
+        if (!accepted) return MessageBoxResult.Cancel;
+        return dialog.Tag is MessageBoxResult choice ? choice : MessageBoxResult.Yes;
+    }
     private void RemoveSelected_Click(object sender, RoutedEventArgs e)
     {
         if (CartGrid.SelectedItem is CartLine selected) CartLines.Remove(selected);
@@ -1073,9 +1122,7 @@ public partial class MainWindow : Window
             SalePostingResult result;
             if (_recalledSaleId is not null)
             {
-                var choice = MessageBox.Show(
-                    $"Bill #{_recalledSaleId} recall hua hai.\n\nYes = Existing bill update\nNo = Save as New Bill\nCancel = Wapas",
-                    "Recall Bill", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                var choice = ShowRecallBillChoice(this, _recalledSaleId.Value);
                 if (choice == MessageBoxResult.Cancel) return;
                 result = choice == MessageBoxResult.Yes
                     ? await _sales.UpdateSaleFromRecallAsync(_recalledSaleId.Value, request)
@@ -1175,6 +1222,10 @@ public partial class MainWindow : Window
         new SaleTypeOption("Khata", "Khata Customer"),
         new SaleTypeOption("Wholesale", "Wholesale Customer")
     ];
+    internal static bool IsEscPosThermalPrinter(string? printerName) =>
+        !string.IsNullOrWhiteSpace(printerName) &&
+        (printerName.Contains("BC-86AC", StringComparison.OrdinalIgnoreCase) ||
+         printerName.Contains("BC86-AC", StringComparison.OrdinalIgnoreCase));
     private async Task<bool> PrintSavedSaleAsync(int saleId)
     {
         var history = new SalesHistoryService();
@@ -1185,8 +1236,20 @@ public partial class MainWindow : Window
         if (items.Count == 0)
             throw new InvalidOperationException($"Saved invoice #{saleId} has no printable items.");
 
-        // Default Save & Print now uses the Windows printer driver/dialog instead
-        // of silently sending RAW ESC/POS data to a driver-only printer queue.
+        var printerService = new PrinterSettingsService();
+        var preferences = await printerService.LoadAsync();
+        if (IsEscPosThermalPrinter(preferences.PreferredPrinter))
+        {
+            var queues = await printerService.GetInstalledAsync();
+            var queue = queues.FirstOrDefault(x => string.Equals(x.Name, preferences.PreferredPrinter, StringComparison.OrdinalIgnoreCase));
+            if (queue is null) throw new InvalidOperationException("Preferred thermal printer '" + preferences.PreferredPrinter + "' is not installed.");
+            if (!queue.IsAvailable) throw new InvalidOperationException("Preferred thermal printer is unavailable: " + queue.Status + ".");
+            var receiptText = EscPosReceiptBuilder.BuildText(savedSale, items, preferences);
+            await printerService.PrintRawAsync(queue.Name, EscPosReceiptBuilder.BuildBytes(receiptText, preferences));
+            return true;
+        }
+
+        // Standard Windows-driver queues continue through the interactive print dialog.
         new PrinterInvoiceWindow(savedSale, items, printImmediately: true)
             { Owner = this }.ShowDialog();
         return false;
