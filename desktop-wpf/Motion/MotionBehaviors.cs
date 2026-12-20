@@ -56,6 +56,93 @@ public static class MotionBehaviors
     public static void SetHoldToConfirm(DependencyObject element, bool value) => element.SetValue(HoldToConfirmProperty, value);
     public static bool GetHoldToConfirm(DependencyObject element) => (bool)element.GetValue(HoldToConfirmProperty);
 
+    public static readonly DependencyProperty IsToggleSquashEnabledProperty =
+        DependencyProperty.RegisterAttached("IsToggleSquashEnabled", typeof(bool), typeof(MotionBehaviors),
+            new PropertyMetadata(false, OnToggleSquashChanged));
+
+    public static void SetIsToggleSquashEnabled(DependencyObject element, bool value) => element.SetValue(IsToggleSquashEnabledProperty, value);
+    public static bool GetIsToggleSquashEnabled(DependencyObject element) => (bool)element.GetValue(IsToggleSquashEnabledProperty);
+
+    public static readonly DependencyProperty IsTabPillGlideEnabledProperty =
+        DependencyProperty.RegisterAttached("IsTabPillGlideEnabled", typeof(bool), typeof(MotionBehaviors),
+            new PropertyMetadata(false, OnTabPillChanged));
+
+    public static void SetIsTabPillGlideEnabled(DependencyObject element, bool value) => element.SetValue(IsTabPillGlideEnabledProperty, value);
+    public static bool GetIsTabPillGlideEnabled(DependencyObject element) => (bool)element.GetValue(IsTabPillGlideEnabledProperty);
+
+    private static void OnToggleSquashChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not ToggleButton toggle) return;
+        if ((bool)e.NewValue)
+        {
+            toggle.Checked += ToggleSquashChanged;
+            toggle.Unchecked += ToggleSquashChanged;
+        }
+        else
+        {
+            toggle.Checked -= ToggleSquashChanged;
+            toggle.Unchecked -= ToggleSquashChanged;
+        }
+    }
+
+    private static void ToggleSquashChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton toggle) return;
+        var scale = EnsureScaleX(toggle);
+        if (ReducedMotion) { scale.ScaleX = 1; return; }
+        var animation = new System.Windows.Media.Animation.DoubleAnimation
+        {
+            From = 1, To = 1.16, Duration = TimeSpan.FromMilliseconds(160),
+            AutoReverse = true, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,
+            EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = .18, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+        };
+        animation.Completed += (_, _) => scale.ScaleX = 1;
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
+    }
+
+    private static void OnTabPillChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not TabControl tabs) return;
+        if ((bool)e.NewValue) tabs.SelectionChanged += TabPillSelectionChanged;
+        else tabs.SelectionChanged -= TabPillSelectionChanged;
+    }
+
+    private static void TabPillSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not TabControl tabs || !ReferenceEquals(e.OriginalSource, tabs) || tabs.SelectedItem is not TabItem selected) return;
+        selected.Background = new SolidColorBrush(Color.FromRgb(222, 239, 230));
+        selected.BorderBrush = new SolidColorBrush(Color.FromRgb(89, 133, 112));
+        selected.BorderThickness = new Thickness(1);
+        selected.RenderTransformOrigin = new Point(.5, .5);
+        var scale = EnsureScaleX(selected);
+        if (ReducedMotion) { scale.ScaleX = 1; return; }
+        var animation = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames
+        {
+            Duration = MotionSpecs.Settle,
+            FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop
+        };
+        animation.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(.94, System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        animation.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(1.06, System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(110))));
+        animation.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(1.0, System.Windows.Media.Animation.KeyTime.FromTimeSpan(MotionSpecs.Settle)));
+        animation.Completed += (_, _) => scale.ScaleX = 1;
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
+    }
+
+    private static ScaleTransform EnsureScaleX(FrameworkElement element)
+    {
+        if (element.RenderTransform is ScaleTransform scale) return scale;
+        scale = new ScaleTransform(1, 1);
+        if (element.RenderTransform is Transform existing && existing != Transform.Identity)
+        {
+            var group = new TransformGroup();
+            group.Children.Add(existing);
+            group.Children.Add(scale);
+            element.RenderTransform = group;
+        }
+        else element.RenderTransform = scale;
+        return scale;
+    }
+
     public static readonly DependencyProperty IsProgressActiveProperty =
         DependencyProperty.RegisterAttached("IsProgressActive", typeof(bool), typeof(MotionBehaviors),
             new PropertyMetadata(false, OnProgressChanged));
