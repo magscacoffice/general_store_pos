@@ -9,8 +9,10 @@ abstract final class MotionSpecs {
   static const settle = Duration(milliseconds: 360);
   static const holdConfirm = Duration(milliseconds: 1050);
   static const spring = Curves.easeOutBack;
+  /// Set true on low-memory/low-refresh devices to skip decorative motion.
+  static bool forceReducedMotion = false;
   static Duration duration(BuildContext c, Duration d) =>
-      MediaQuery.disableAnimationsOf(c) ? Duration.zero : d;
+      forceReducedMotion || MediaQuery.disableAnimationsOf(c) ? Duration.zero : d;
 }
 
 class ToggleSquashSwitch extends StatelessWidget {
@@ -55,7 +57,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
   Widget build(BuildContext c) => GestureDetector(
     onTapDown: _start, onTapUp: (_) => _cancel(), onTapCancel: _cancel,
     child: AnimatedBuilder(animation: _hold, builder: (_, __) {
-      final progress = MediaQuery.disableAnimationsOf(c) ? 0.0 : _hold.value;
+      final progress = MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(c) ? 0.0 : _hold.value;
       final face = widget.compact
           ? SizedBox(width: 42, height: 42, child: Center(child: Icon(Icons.delete_outline, color: widget.color)))
           : OutlinedButton.icon(onPressed: null, icon: Icon(Icons.warning_amber, color: widget.color), label: Text('Hold: ${widget.label}', style: TextStyle(color: widget.color)));
@@ -80,7 +82,7 @@ class _MagneticButtonState extends State<MagneticButton> {
   @override
   Widget build(BuildContext c) => MouseRegion(
     onHover: (e) {
-      if (MediaQuery.disableAnimationsOf(c)) return;
+      if (MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(c)) return;
       final b = context.findRenderObject() as RenderBox?;
       if (b == null || !b.hasSize) return;
       final p = b.globalToLocal(e.position) - b.size.center(Offset.zero);
@@ -177,7 +179,7 @@ class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProv
   void dispose() { _shine.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext c) {
-    if (MediaQuery.disableAnimationsOf(c)) { _shine.stop(); } else if (!_shine.isAnimating) { _shine.repeat(); }
+    if (MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(c)) { _shine.stop(); } else if (!_shine.isAnimating) { _shine.repeat(); }
     return AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.standard),
     switchInCurve: Curves.easeOutCubic, child: widget.loading
       ? AnimatedBuilder(key: const ValueKey('skeleton'), animation: _shine, builder: (_, __) => ShaderMask(
@@ -225,7 +227,7 @@ class _StaggeredRevealState extends State<StaggeredReveal> {
   }
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    if (MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(context)) return widget.child;
     return AnimatedOpacity(
       opacity: _visible ? 1 : 0,
       duration: MotionSpecs.duration(context, MotionSpecs.standard),
@@ -351,7 +353,7 @@ class _VelocityTiltSliderState extends State<VelocityTiltSlider> {
         final now = DateTime.now();
         final dt = _lastTime == null ? .016 : math.max(.008, now.difference(_lastTime!).inMicroseconds / 1000000);
         final velocity = (v - _lastValue) / dt;
-        setState(() => _tilt = MediaQuery.disableAnimationsOf(c) ? 0 : (velocity * .018).clamp(-.22, .22).toDouble());
+        setState(() => _tilt = (MotionSpecs.forceReducedMotion || MediaQuery.disableAnimationsOf(c)) ? 0 : (velocity * .018).clamp(-.22, .22).toDouble());
         _lastValue = v; _lastTime = now; widget.onChanged(v);
       }, onChangeEnd: (_) => setState(() => _tilt = 0)),
   ]);
@@ -374,7 +376,7 @@ class _LiquidHeartButtonState extends State<LiquidHeartButton> with SingleTicker
   void dispose() { _wave.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext c) => IconButton(tooltip: widget.selected ? 'Unfavorite' : 'Favorite',
-    onPressed: () { _from = widget.selected ? 1 : 0; _to = widget.selected ? 0 : 1; widget.onChanged(!widget.selected); if (!MediaQuery.disableAnimationsOf(c)) _wave.forward(from: 0); else setState(() => _from = _to); },
+    onPressed: () { _from = widget.selected ? 1 : 0; _to = widget.selected ? 0 : 1; widget.onChanged(!widget.selected); if (!MotionSpecs.forceReducedMotion && !MediaQuery.disableAnimationsOf(c)) _wave.forward(from: 0); else setState(() => _from = _to); },
     icon: AnimatedBuilder(animation: _wave, builder: (_, __) {
       final slosh = math.sin(_wave.value * math.pi * 4) * (1 - _wave.value) * 4;
       final fill = _from + (_to - _from) * Curves.easeOutCubic.transform(_wave.value);
