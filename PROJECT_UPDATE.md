@@ -418,7 +418,7 @@ Implementation notes:
 - Preserve SQLite schema v18, sale posting, inventory/stock calculations, and existing Android/WPF platform boundaries.
 ## UI Motion System Upgrade — Client Prompt — 2026-12-20
 
-**Status: Pending implementation and verification.** Preserve this client brief as the source of truth; implement reusable, cashier-safe motion primitives for both Flutter Android and C#/.NET WPF Windows. Do not replace the requested interactions with generic instant swaps or default fades.
+**Status: Implementation added; automated validation and owner on-site acceptance pending.** Preserve this client brief as the source of truth; implement reusable, cashier-safe motion primitives for both Flutter Android and C#/.NET WPF Windows. Do not replace the requested interactions with generic instant swaps or default fades.
 
 You are upgrading the UI motion system for the **Khan Baba General Store POS** application (target both **Flutter** for Android and **C# / .NET WPF** for Windows desktop, supporting keyboard/barcode-scanner-first checkout, Firebase auth/sync, and 80mm thermal receipt workflows). Implement the exact 10 high-craft micro-interactions and transitions below—do NOT replace them with generic instant swaps or default fades:
 
