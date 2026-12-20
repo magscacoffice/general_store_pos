@@ -449,11 +449,33 @@ Architecture & Engineering Requirements:
 - Provide clean, production-ready code for the requested stack first (Flutter widgets using `AnimationController`/springs/clippers and/or WPF `Storyboard`/composition/attached behaviors), plus a brief checklist of where each of the 10 transitions fits best inside Khan Baba General Store POS.
 
 Implementation tracking:
-- [ ] Motion tokens and reduced-motion/low-end-device policy for Flutter and WPF.
-- [ ] Toggle Squash, Hold to Confirm, Magnetic Button and Tab Pill Glide.
-- [ ] Skeleton Handoff and Button to Progress, including error/retry rollback.
-- [ ] Origin-Aware Menu and Search Expand.
-- [ ] Velocity Tilt and Liquid Heart.
-- [ ] Integrate only where the corresponding controls already exist; do not invent destructive actions, sliders, favorites, or menu affordances where the app has none.
+- [x] Motion tokens and reduced-motion/low-end-device policy added for Flutter and WPF.
+- [x] Toggle Squash and Tab Pill Glide implemented as reusable Flutter widgets; no matching live toggle/tab strip exists in the current POS screens, so no unrelated controls were invented.
+- [x] Hold to Confirm implemented on Android cart-item removal and inventory product deletion, and Windows remove-selected/clear-bill actions.
+- [x] Magnetic Button implemented on Android Checkout / Print and as a low-travel hover behaviour for Windows buttons.
+- [x] Skeleton Handoff with shimmer, geometry-matched inventory placeholders, cross-fade and staggered row reveal implemented for Android inventory.
+- [x] Button to Progress implemented for Android manual sync (estimated fill capped before completion, 100% success, retry state/error rollback) and Windows Save & Print / Save Only buttons (inline indeterminate progress, restored on success or error).
+- [x] Origin-Aware Menu implemented for Android inventory, sales history and customer ledger action menus; menus are positioned from the invoking control.
+- [x] Search Expand implemented for Android inventory search. Windows barcode scanner input intentionally remains permanently visible/focused rather than collapsing, preserving scanner-first checkout.
+- [x] Velocity Tilt Slider and Liquid Heart implemented as reusable Flutter widgets. Current POS screens do not contain discount/tax/margin sliders or favorite/pinned-item data, so these are not wired to invented controls.
+- [x] Integrated only where corresponding controls already exist; no new destructive actions, sliders, favorites, settings toggles or tab pages were fabricated.
 - [ ] Verify scan focus, Enter/F2 shortcuts, checkout latency, print triggering, reduced-motion behaviour, and both platform builds/tests.
-- [ ] Record each implemented transition, exact source files, and CI evidence below. Physical-device/peripheral acceptance remains a separate owner check.
+- [ ] Record final CI evidence below. Physical-device/peripheral acceptance remains a separate owner check.
+
+### UI Motion implementation notes — 2026-12-20
+
+**Reusable motion layer**
+- Flutter: `lib/motion/motion_widgets.dart` — `MotionSpecs`, `ToggleSquashSwitch`, `HoldToConfirmButton`, `MagneticButton`, `TabPillGlide`, `SkeletonHandoff`, `StaggeredReveal`, `ActionProgressButton`, `OriginAwareMenuButton`, `SearchExpand`, `VelocityTiltSlider`, and `LiquidHeartButton`.
+- Windows: `desktop-wpf/Motion/MotionBehaviors.cs` — `MotionSpecs`, attached magnetic hover, hold-to-confirm progress fill/cancel, reduced-motion handling, and inline action-progress state. Existing keyboard shortcuts and scanner text input are not intercepted by motion handlers.
+- Flutter accessibility: `MediaQuery.disableAnimations` disables decorative movement/shimmer and uses immediate transitions; hold-to-confirm still requires the full hold interval as a safety guard.
+- WPF accessibility: OS client-area/minimize animation preferences disable magnetic movement and progress fill; hold-to-confirm still requires the full hold interval.
+- Android integration: `lib/sales_screen.dart`, `lib/inventory_screen.dart`, `lib/dashboard_screen.dart`, `lib/history_screen.dart`, `lib/customer_history_screen.dart`.
+- Windows integration: `desktop-wpf/MainWindow.xaml`, `desktop-wpf/MainWindow.xaml.cs`.
+- Tests: `test/motion_widgets_test.dart`; `desktop-wpf.Tests/WindowsPrintingAndWholesaleUiTests.cs`.
+
+**Existing UI availability / intentional non-integration**
+- The current Android and Windows POS do not expose a GST/offline toggle, Sales/Inventory/Khata tab strip, margin/tax slider, favorite/pinned item state, or WPF context-menu surface in the target cashier flow. Reusable Flutter widgets are ready for those future controls; do not add artificial controls just to demonstrate an animation.
+- Windows scanner search stays expanded at all times by design. Hiding/collapsing it would risk delaying barcode-wedge input and scanner focus.
+- WPF uses native Windows menu placement for any future ContextMenu; no existing WPF row context menu was found in the cashier screen.
+- No animation is inserted into barcode parsing, sale posting, Firebase/Drive data operations, ESC/POS byte generation, or printer dispatch itself. Only their initiating controls show non-blocking progress.
+- No database schema, Firebase authentication, sync payload, invoice layout, ESC/POS receipt data, or version number was changed by the motion layer.
