@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'db_helper.dart';
+import 'motion/motion_widgets.dart';
 import 'printer_screen.dart';
 import 'sale_return_screen.dart';
 import 'return_history_screen.dart';
@@ -263,16 +264,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           DataCell(Text('Rs. ${received.toStringAsFixed(2)}')),
                           DataCell(Text('Rs. ${due.toStringAsFixed(2)}')),
                           DataCell(Text('Rs. ${returned.toStringAsFixed(2)}')),
-                          DataCell(PopupMenuButton<String>(
-                            tooltip: 'Invoice actions',
+                          DataCell(OriginAwareMenuButton<String>(
+                            items: const [
+                              PopupMenuItem(value: 'reprint', child: Text('Reprint Bill')),
+                              PopupMenuItem(value: 'return', child: Text('Return Items')),
+                            ],
                             onSelected: (value) {
                               if (value == 'reprint') _reprintSale(sale);
                               if (value == 'return') _openReturn(sale);
                             },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'reprint', child: Text('Reprint Bill')),
-                              PopupMenuItem(value: 'return', child: Text('Return Items')),
-                            ],
                           )),
                         ]);
                       }).toList(),
@@ -333,16 +333,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       'Due: Rs. ${((sale['effective_balance_due'] as num?)?.toDouble() ?? (sale['balance_due'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}'
                       '${((sale['returned_amount'] as num?)?.toDouble() ?? 0) > 0 ? '\nReturned: Rs. ${((sale['returned_amount'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}' : ''}',
                     ),
-                    trailing: PopupMenuButton<String>(
-                      tooltip: 'Bill options',
+                    trailing: OriginAwareMenuButton<String>(
+                      items: const [
+                        PopupMenuItem(value: 'reprint', child: Text('Reprint Bill')),
+                        PopupMenuItem(value: 'return', child: Text('Return Items')),
+                      ],
                       onSelected: (value) {
                         if (value == 'reprint') _reprintSale(sale);
                         if (value == 'return') _openReturn(sale);
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'reprint', child: Text('Reprint Bill')),
-                        PopupMenuItem(value: 'return', child: Text('Return Items')),
-                      ],
                     ),
                   ),
                 );
