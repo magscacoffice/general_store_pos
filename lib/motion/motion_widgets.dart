@@ -45,15 +45,24 @@ class HoldToConfirmButton extends StatefulWidget {
 class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTickerProviderStateMixin {
   late final AnimationController _hold = AnimationController(vsync: this, duration: MotionSpecs.holdConfirm);
   bool _fired = false;
+  Timer? _holdTimer;
   @override
-  void dispose() { _hold.dispose(); super.dispose(); }
+  void dispose() { _holdTimer?.cancel(); _hold.dispose(); super.dispose(); }
   void _start() {
     _fired = false;
-    _hold.forward(from: 0).then((_) {
-      if (mounted && !_fired) { _fired = true; widget.onConfirmed(); }
+    _holdTimer?.cancel();
+    _hold.forward(from: 0);
+    _holdTimer = Timer(widget.duration, () {
+      if (!mounted || _fired) return;
+      _fired = true;
+      widget.onConfirmed();
     });
   }
-  void _cancel() { if (!_fired) _hold.reverse(); }
+  void _cancel() {
+    if (_fired) return;
+    _holdTimer?.cancel();
+    _hold.reverse();
+  }
   @override
   Widget build(BuildContext context) {
     return Listener(
