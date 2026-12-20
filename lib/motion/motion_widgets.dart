@@ -91,32 +91,73 @@ class _MagneticButtonState extends State<MagneticButton> {
         offset: _offset * .35, child: widget.child))));
 }
 
-class TabPillGlide extends StatelessWidget {
+class TabPillGlide extends StatefulWidget {
   const TabPillGlide({super.key, required this.labels, required this.selectedIndex, required this.onSelected});
   final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   @override
-  Widget build(BuildContext c) => LayoutBuilder(builder: (c, box) {
-    final w = box.maxWidth / labels.length;
-    return SizedBox(height: 42, child: Stack(children: [
-      TweenAnimationBuilder<double>(
-        tween: Tween(begin: selectedIndex * w, end: selectedIndex * w),
-        duration: MotionSpecs.duration(c, MotionSpecs.quick),
-        curve: Curves.easeOutCubic,
-        builder: (context, leading, _) => TweenAnimationBuilder<double>(
-          tween: Tween(begin: w, end: w),
-          duration: MotionSpecs.duration(c, MotionSpecs.settle),
-          curve: MotionSpecs.spring,
-          builder: (context, trailingWidth, __) => Positioned(
-            left: leading, top: 2, bottom: 2, width: trailingWidth,
-            child: DecoratedBox(decoration: BoxDecoration(color: Theme.of(c).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(24))),
-          ),
-        ),
-      ),
-      Row(children: List.generate(labels.length, (i) => Expanded(child: TextButton(
-        onPressed: () => onSelected(i), child: Text(labels[i], style: TextStyle(fontWeight: i == selectedIndex ? FontWeight.bold : FontWeight.normal)))))),
-    ]));
+  State<TabPillGlide> createState() => _TabPillGlideState();
+}
+
+class _TabPillGlideState extends State<TabPillGlide> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: MotionSpecs.settle);
+  Animation<double> _leading = const AlwaysStoppedAnimation(0);
+  Animation<double> _trailing = const AlwaysStoppedAnimation(0);
+  double _availableWidth = 0;
+  bool _initialized = false;
+
+  void _setTarget(double width, {required bool animate}) {
+    final itemWidth = width / widget.labels.length;
+    final targetLeading = widget.selectedIndex * itemWidth;
+    final targetTrailing = (widget.selectedIndex + 1) * itemWidth;
+    if (!_initialized || !animate) {
+      _leading = AlwaysStoppedAnimation(targetLeading);
+      _trailing = AlwaysStoppedAnimation(targetTrailing);
+      _initialized = true;
+      _controller.value = 1;
+      return;
+    }
+    final fromLeading = _leading.value;
+    final fromTrailing = _trailing.value;
+    _controller.duration = MotionSpecs.duration(context, MotionSpecs.settle);
+    _leading = Tween<double>(begin: fromLeading, end: targetLeading).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    _trailing = Tween<double>(begin: fromTrailing, end: targetTrailing).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void didUpdateWidget(covariant TabPillGlide oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex && _availableWidth > 0) {
+      _setTarget(_availableWidth, animate: true);
+    }
+  }
+
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+    if (_availableWidth != constraints.maxWidth) {
+      _availableWidth = constraints.maxWidth;
+      _setTarget(_availableWidth, animate: false);
+    }
+    return SizedBox(height: 42, child: AnimatedBuilder(animation: _controller, builder: (context, _) {
+      final left = _leading.value;
+      final width = math.max(0, _trailing.value - left).toDouble();
+      return Stack(children: [
+        Positioned(left: left, top: 2, bottom: 2, width: width,
+          child: DecoratedBox(decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(24)))),
+        Row(children: List.generate(widget.labels.length, (i) => Expanded(child: TextButton(
+          onPressed: () => widget.onSelected(i),
+          child: Text(widget.labels[i], style: TextStyle(fontWeight: i == widget.selectedIndex ? FontWeight.bold : FontWeight.normal)))))),
+      ]);
+    }));
   });
 }
 
