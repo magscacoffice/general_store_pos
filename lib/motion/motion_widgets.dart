@@ -47,19 +47,20 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
   bool _fired = false;
   @override
   void dispose() { _hold.dispose(); super.dispose(); }
-  void _start(TapDownDetails _) {
+  void _start() {
     _fired = false;
     _hold.forward(from: 0).then((_) {
       if (mounted && !_fired) { _fired = true; widget.onConfirmed(); }
     });
   }
-  void _cancel([Object? _]) { if (!_fired) _hold.reverse(); }
+  void _cancel() { if (!_fired) _hold.reverse(); }
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: _start,
-      onTapUp: (_) => _cancel(),
-      onTapCancel: _cancel,
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => _start(),
+      onPointerUp: (_) => _cancel(),
+      onPointerCancel: (_) => _cancel(),
       child: AnimatedBuilder(
         animation: _hold,
         builder: (context, _) {
