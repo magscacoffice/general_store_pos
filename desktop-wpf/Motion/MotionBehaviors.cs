@@ -38,6 +38,8 @@ public static class MotionBehaviors
     }
 
     private static readonly ConditionalWeakTable<Button, ButtonState> States = new();
+    private sealed class ProgressState { public object? Content; public double MinWidth; public bool IsEnabled; public bool Captured; }
+    private static readonly ConditionalWeakTable<Button, ProgressState> ProgressStates = new();
 
     public static readonly DependencyProperty IsMagneticProperty =
         DependencyProperty.RegisterAttached("IsMagnetic", typeof(bool), typeof(MotionBehaviors),
@@ -52,6 +54,42 @@ public static class MotionBehaviors
 
     public static void SetHoldToConfirm(DependencyObject element, bool value) => element.SetValue(HoldToConfirmProperty, value);
     public static bool GetHoldToConfirm(DependencyObject element) => (bool)element.GetValue(HoldToConfirmProperty);
+
+    public static readonly DependencyProperty IsProgressActiveProperty =
+        DependencyProperty.RegisterAttached("IsProgressActive", typeof(bool), typeof(MotionBehaviors),
+            new PropertyMetadata(false, OnProgressChanged));
+
+    public static void SetIsProgressActive(DependencyObject element, bool value) => element.SetValue(IsProgressActiveProperty, value);
+    public static bool GetIsProgressActive(DependencyObject element) => (bool)element.GetValue(IsProgressActiveProperty);
+
+    private static void OnProgressChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not Button button) return;
+        var state = ProgressStates.GetValue(button, _ => new ProgressState());
+        if ((bool)e.NewValue)
+        {
+            if (!state.Captured)
+            {
+                state.Content = button.Content;
+                state.MinWidth = button.MinWidth;
+                state.IsEnabled = button.IsEnabled;
+                state.Captured = true;
+            }
+            var content = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Center };
+            content.Children.Add(new TextBlock { Text = "Working…", HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
+            content.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 104, Height = 4, Margin = new Thickness(0, 3, 0, 0) });
+            button.Content = content;
+            button.MinWidth = Math.Max(button.ActualWidth, 120);
+            button.IsEnabled = false;
+        }
+        else if (state.Captured)
+        {
+            button.Content = state.Content;
+            button.MinWidth = state.MinWidth;
+            button.IsEnabled = state.IsEnabled;
+            state.Captured = false;
+        }
+    }
 
     private static bool ReducedMotion =>
         SystemParameters.ClientAreaAnimation == false ||
