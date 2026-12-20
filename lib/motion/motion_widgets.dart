@@ -115,7 +115,9 @@ class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProv
   @override
   void dispose() { _shine.dispose(); super.dispose(); }
   @override
-  Widget build(BuildContext c) => AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.standard),
+  Widget build(BuildContext c) {
+    if (MediaQuery.disableAnimationsOf(c)) { _shine.stop(); } else if (!_shine.isAnimating) { _shine.repeat(); }
+    return AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.standard),
     switchInCurve: Curves.easeOutCubic, child: widget.loading
       ? AnimatedBuilder(key: const ValueKey('skeleton'), animation: _shine, builder: (_, __) => ShaderMask(
           blendMode: BlendMode.srcATop, shaderCallback: (r) => LinearGradient(
@@ -124,6 +126,7 @@ class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProv
           child: widget.placeholder ?? Column(children: List.generate(4, (_) => Container(height: 46, margin: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))))))
       : KeyedSubtree(key: const ValueKey('loaded'), child: widget.child));
+  }
 }
 
 enum MotionActionState { idle, running, success, error }
@@ -180,8 +183,9 @@ class OriginAwareMenuButton<T> extends StatelessWidget {
 }
 
 class SearchExpand extends StatefulWidget {
-  const SearchExpand({super.key, required this.onSubmitted, this.hintText = 'Barcode / SKU / item'});
-  final ValueChanged<String> onSubmitted;
+  const SearchExpand({super.key, this.onSubmitted, this.onChanged, this.hintText = 'Barcode / SKU / item'});
+  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
   final String hintText;
   @override
   State<SearchExpand> createState() => _SearchExpandState();
@@ -198,7 +202,7 @@ class _SearchExpandState extends State<SearchExpand> {
     child: _expanded ? TextField(controller: _controller, focusNode: _focus, autofocus: true,
       decoration: InputDecoration(isDense: true, hintText: widget.hintText, suffixIcon: IconButton(icon: const Icon(Icons.close),
         onPressed: () { _controller.clear(); _focus.unfocus(); setState(() => _expanded = false); })),
-      onSubmitted: widget.onSubmitted)
+      onChanged: widget.onChanged, onSubmitted: widget.onSubmitted ?? (_) {})
     : IconButton(tooltip: 'Search item', icon: const Icon(Icons.search), onPressed: () => setState(() => _expanded = true)));
 }
 
@@ -238,16 +242,20 @@ class LiquidHeartButton extends StatefulWidget {
 }
 class _LiquidHeartButtonState extends State<LiquidHeartButton> with SingleTickerProviderStateMixin {
   late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+  double _from = 0, _to = 0;
+  @override
+  void initState() { super.initState(); _from = _to = widget.selected ? 1 : 0; }
   @override
   void dispose() { _wave.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext c) => IconButton(tooltip: widget.selected ? 'Unfavorite' : 'Favorite',
-    onPressed: () { widget.onChanged(!widget.selected); if (!MediaQuery.disableAnimationsOf(c)) _wave.forward(from: 0); },
+    onPressed: () { _from = widget.selected ? 1 : 0; _to = widget.selected ? 0 : 1; widget.onChanged(!widget.selected); if (!MediaQuery.disableAnimationsOf(c)) _wave.forward(from: 0); else setState(() => _from = _to); },
     icon: AnimatedBuilder(animation: _wave, builder: (_, __) {
       final slosh = math.sin(_wave.value * math.pi * 4) * (1 - _wave.value) * 4;
+      final fill = _from + (_to - _from) * Curves.easeOutCubic.transform(_wave.value);
       return SizedBox(width: widget.size, height: widget.size, child: Stack(alignment: Alignment.center, children: [
         Icon(Icons.favorite_border, size: widget.size, color: Colors.blueGrey),
-        ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: widget.selected ? 1 : 0,
+        ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: fill,
           child: Transform.translate(offset: Offset(0, slosh), child: Icon(Icons.favorite, size: widget.size, color: Colors.red)))),
       ]);
     }));
