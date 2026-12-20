@@ -100,9 +100,20 @@ class TabPillGlide extends StatelessWidget {
   Widget build(BuildContext c) => LayoutBuilder(builder: (c, box) {
     final w = box.maxWidth / labels.length;
     return SizedBox(height: 42, child: Stack(children: [
-      AnimatedPositioned(duration: MotionSpecs.duration(c, MotionSpecs.settle), curve: MotionSpecs.spring,
-        left: selectedIndex * w, top: 2, bottom: 2, width: w,
-        child: DecoratedBox(decoration: BoxDecoration(color: Theme.of(c).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(24)))),
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: selectedIndex * w, end: selectedIndex * w),
+        duration: MotionSpecs.duration(c, MotionSpecs.quick),
+        curve: Curves.easeOutCubic,
+        builder: (context, leading, _) => TweenAnimationBuilder<double>(
+          tween: Tween(begin: w, end: w),
+          duration: MotionSpecs.duration(c, MotionSpecs.settle),
+          curve: MotionSpecs.spring,
+          builder: (context, trailingWidth, __) => Positioned(
+            left: leading, top: 2, bottom: 2, width: trailingWidth,
+            child: DecoratedBox(decoration: BoxDecoration(color: Theme.of(c).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(24))),
+          ),
+        ),
+      ),
       Row(children: List.generate(labels.length, (i) => Expanded(child: TextButton(
         onPressed: () => onSelected(i), child: Text(labels[i], style: TextStyle(fontWeight: i == selectedIndex ? FontWeight.bold : FontWeight.normal)))))),
     ]));
@@ -147,26 +158,42 @@ class ActionProgressButton extends StatefulWidget {
 }
 class _ActionProgressButtonState extends State<ActionProgressButton> {
   MotionActionState _state = MotionActionState.idle;
+  Timer? _progressTimer;
+  double _progress = 0;
+
+  @override
+  void dispose() { _progressTimer?.cancel(); super.dispose(); }
+
   Future<void> _run() async {
     if (_state == MotionActionState.running) return;
-    setState(() => _state = MotionActionState.running);
+    _progressTimer?.cancel();
+    setState(() { _state = MotionActionState.running; _progress = 0; });
+    _progressTimer = Timer.periodic(const Duration(milliseconds: 90), (_) {
+      if (!mounted) return;
+      setState(() => _progress = math.min(.92, _progress + .035).toDouble());
+    });
     try {
       await widget.action();
+      _progressTimer?.cancel();
       if (!mounted) return;
-      setState(() => _state = MotionActionState.success);
-      await Future<void>.delayed(MotionSpecs.duration(context, const Duration(milliseconds: 500)));
-      if (mounted) setState(() => _state = MotionActionState.idle);
+      setState(() { _state = MotionActionState.success; _progress = 1; });
+      await Future<void>.delayed(MotionSpecs.duration(context, const Duration(milliseconds: 450)));
+      if (mounted) setState(() { _state = MotionActionState.idle; _progress = 0; });
     } catch (e) {
-      if (mounted) setState(() => _state = MotionActionState.error);
+      _progressTimer?.cancel();
+      if (!mounted) return;
+      setState(() { _state = MotionActionState.error; _progress = 0; });
       widget.onError?.call(e);
     }
   }
+
   @override
   Widget build(BuildContext c) => AnimatedContainer(duration: MotionSpecs.duration(c, MotionSpecs.standard),
     width: _state == MotionActionState.running ? 190 : null,
     child: FilledButton(onPressed: _state == MotionActionState.running ? null : _run,
       child: AnimatedSwitcher(duration: MotionSpecs.duration(c, MotionSpecs.quick), child: switch (_state) {
-        MotionActionState.running => const SizedBox(key: ValueKey('progress'), height: 18, child: LinearProgressIndicator()),
+        MotionActionState.running => SizedBox(key: const ValueKey('progress'), height: 18, width: 120,
+          child: LinearProgressIndicator(value: _progress, minHeight: 4)),
         MotionActionState.success => const Icon(Icons.check_circle, key: ValueKey('success')),
         MotionActionState.error => const Text('Retry', key: ValueKey('retry')),
         MotionActionState.idle => Text(widget.label, key: const ValueKey('idle')),
