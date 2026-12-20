@@ -16,6 +16,8 @@ public sealed class InventoryWindow : Window
     private readonly DataGrid _grid = new() { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false,
         EnableRowVirtualization = true, EnableColumnVirtualization = true, RowHeight = 36, ColumnHeaderHeight = 36 };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = System.Windows.Media.Brushes.DimGray };
+    private readonly Border _skeletonOverlay = new() { Visibility = Visibility.Collapsed, Background = System.Windows.Media.Brushes.WhiteSmoke, Padding = new Thickness(12) };
+    private bool _hasLoaded;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     public InventoryWindow()
@@ -76,7 +78,20 @@ public sealed class InventoryWindow : Window
         actions.Children.Add(edit); actions.Children.Add(toggle); actions.Children.Add(delete);
         DockPanel.SetDock(actions,Dock.Right); footer.Children.Add(actions);
         DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
-        DockPanel.SetDock(_grid,Dock.Top); root.Children.Add(_grid);
+        var skeletonRows = new StackPanel();
+        for (var i = 0; i < 6; i++)
+            skeletonRows.Children.Add(new Border
+            {
+                Height = 26,
+                Margin = new Thickness(0, 5, 0, 5),
+                CornerRadius = new CornerRadius(4),
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 231, 227))
+            });
+        _skeletonOverlay.Child = skeletonRows;
+        var gridHost = new Grid();
+        gridHost.Children.Add(_grid);
+        gridHost.Children.Add(_skeletonOverlay);
+        DockPanel.SetDock(gridHost,Dock.Top); root.Children.Add(gridHost);
         return root;
     }
 
@@ -88,12 +103,19 @@ public sealed class InventoryWindow : Window
 
     private async Task LoadAsync()
     {
+        if (!_hasLoaded) MotionBehaviors.SetIsSkeletonLoading(_skeletonOverlay, true);
         try {
             var rows=await _service.GetProductsAsync(_search.Text);
             Products.Clear();
             foreach(var row in rows) if(_showInactive.IsChecked==true || row.IsActive) Products.Add(row);
             _status.Text=$"{Products.Count:N0} product(s)";
-        } catch(Exception ex) { _status.Text="Inventory load failed: "+ex.Message; }
+            _hasLoaded = true;
+            MotionBehaviors.SetIsSkeletonLoading(_skeletonOverlay, false);
+        } catch(Exception ex) {
+            _hasLoaded = true;
+            MotionBehaviors.SetIsSkeletonLoading(_skeletonOverlay, false);
+            _status.Text="Inventory load failed: "+ex.Message;
+        }
     }
 
     private async Task AddAsync()
