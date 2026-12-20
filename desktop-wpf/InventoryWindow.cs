@@ -20,6 +20,7 @@ public sealed class InventoryWindow : Window
 
     public InventoryWindow()
     {
+        MotionBehaviors.SetIsToggleSquashEnabled(_showInactive, true);
         Title = "Inventory | Khan Baba POS";
         Width = 1180; Height = 760; MinWidth = 900; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
