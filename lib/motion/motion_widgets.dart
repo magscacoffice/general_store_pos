@@ -346,7 +346,7 @@ class _VelocityTiltSliderState extends State<VelocityTiltSlider> {
     Transform.rotate(angle: _tilt, child: DecoratedBox(
       decoration: BoxDecoration(color: Theme.of(c).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Text(widget.value.toStringAsFixed(1))))),
-    Slider(value: widget.value.clamp(widget.min, widget.max), min: widget.min, max: widget.max,
+    Slider(value: widget.value.clamp(widget.min, widget.max).toDouble(), min: widget.min, max: widget.max,
       onChanged: (v) {
         final now = DateTime.now();
         final dt = _lastTime == null ? .016 : math.max(.008, now.difference(_lastTime!).inMicroseconds / 1000000);
