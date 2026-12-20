@@ -16,6 +16,8 @@ public static class MotionSpecs
     public static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(360);
     public static readonly TimeSpan HoldConfirm = TimeSpan.FromMilliseconds(1050);
     public const double MagneticTravel = 3.5;
+    /// <summary>Set by device policy on low-end hardware.</summary>
+    public static bool ForceReducedMotion { get; set; }
     }
 
 /// <summary>
@@ -95,7 +97,7 @@ public static class MotionBehaviors
     }
 
     private static bool ReducedMotion =>
-        SystemParameters.ClientAreaAnimation == false ||
+        MotionSpecs.ForceReducedMotion || SystemParameters.ClientAreaAnimation == false ||
         SystemParameters.MinimizeAnimation == false;
 
     private static ButtonState State(Button button)
