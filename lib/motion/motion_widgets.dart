@@ -217,7 +217,7 @@ class _StaggeredRevealState extends State<StaggeredReveal> {
     }
   }
   void _scheduleReveal() {
-    Future<void>.delayed(Duration(milliseconds: widget.index.clamp(0, 10) * 28), () {
+    Future<void>.delayed(Duration(milliseconds: widget.index.clamp(0, 10).toInt() * 28), () {
       if (mounted) setState(() => _visible = true);
     });
   }
