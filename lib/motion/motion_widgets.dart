@@ -34,11 +34,12 @@ class ToggleSquashSwitch extends StatelessWidget {
 }
 
 class HoldToConfirmButton extends StatefulWidget {
-  const HoldToConfirmButton({super.key, required this.label, required this.onConfirmed, this.color = Colors.red, this.compact = false});
+  const HoldToConfirmButton({super.key, required this.label, required this.onConfirmed, this.color = Colors.red, this.compact = false, this.duration = MotionSpecs.holdConfirm});
   final String label;
   final FutureOr<void> Function() onConfirmed;
   final Color color;
   final bool compact;
+  final Duration duration;
   @override
   State<HoldToConfirmButton> createState() => _HoldToConfirmButtonState();
 }
