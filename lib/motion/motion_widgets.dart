@@ -427,6 +427,6 @@ class _LiquidHeartButtonState extends State<LiquidHeartButton> with SingleTicker
         Icon(Icons.favorite_border, size: widget.size, color: Colors.blueGrey),
         ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: fill,
           child: Transform.translate(offset: Offset(0, slosh), child: Icon(Icons.favorite, size: widget.size, color: Colors.red)))),
-      ]);
+      ]));
     }));
 }
