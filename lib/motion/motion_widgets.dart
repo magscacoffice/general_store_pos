@@ -31,10 +31,11 @@ class ToggleSquashSwitch extends StatelessWidget {
 }
 
 class HoldToConfirmButton extends StatefulWidget {
-  const HoldToConfirmButton({super.key, required this.label, required this.onConfirmed, this.color = Colors.red});
+  const HoldToConfirmButton({super.key, required this.label, required this.onConfirmed, this.color = Colors.red, this.compact = false});
   final String label;
   final FutureOr<void> Function() onConfirmed;
   final Color color;
+  final bool compact;
   @override
   State<HoldToConfirmButton> createState() => _HoldToConfirmButtonState();
 }
@@ -53,11 +54,16 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTi
   @override
   Widget build(BuildContext c) => GestureDetector(
     onTapDown: _start, onTapUp: (_) => _cancel(), onTapCancel: _cancel,
-    child: AnimatedBuilder(animation: _hold, builder: (_, __) => Stack(alignment: Alignment.centerLeft, children: [
-      OutlinedButton.icon(onPressed: null, icon: Icon(Icons.warning_amber, color: widget.color), label: Text('Hold: ${widget.label}', style: TextStyle(color: widget.color))),
-      Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Align(alignment: Alignment.centerLeft,
-        child: FractionallySizedBox(widthFactor: _hold.value, child: ColoredBox(color: widget.color.withValues(alpha: .22))))))
-    ])));
+    child: AnimatedBuilder(animation: _hold, builder: (_, __) {
+      final face = widget.compact
+          ? SizedBox(width: 42, height: 42, child: Center(child: Icon(Icons.delete_outline, color: widget.color)))
+          : OutlinedButton.icon(onPressed: null, icon: Icon(Icons.warning_amber, color: widget.color), label: Text('Hold: ${widget.label}', style: TextStyle(color: widget.color)));
+      return Stack(alignment: Alignment.centerLeft, children: [
+        face,
+        Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Align(alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(widthFactor: _hold.value, child: ColoredBox(color: widget.color.withValues(alpha: .22))))))
+      ]);
+    }));
 }
 
 class MagneticButton extends StatefulWidget {
