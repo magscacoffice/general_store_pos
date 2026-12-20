@@ -193,6 +193,49 @@ class _SkeletonHandoffState extends State<SkeletonHandoff> with SingleTickerProv
   }
 }
 
+
+class StaggeredReveal extends StatefulWidget {
+  const StaggeredReveal({super.key, required this.index, required this.child});
+  final int index;
+  final Widget child;
+  @override
+  State<StaggeredReveal> createState() => _StaggeredRevealState();
+}
+class _StaggeredRevealState extends State<StaggeredReveal> {
+  bool _visible = false;
+  @override
+  void initState() {
+    super.initState();
+    _scheduleReveal();
+  }
+  @override
+  void didUpdateWidget(covariant StaggeredReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _visible = false;
+      _scheduleReveal();
+    }
+  }
+  void _scheduleReveal() {
+    Future<void>.delayed(Duration(milliseconds: widget.index.clamp(0, 10) * 28), () {
+      if (mounted) setState(() => _visible = true);
+    });
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return AnimatedOpacity(
+      opacity: _visible ? 1 : 0,
+      duration: MotionSpecs.duration(context, MotionSpecs.standard),
+      child: AnimatedSlide(
+        offset: _visible ? Offset.zero : const Offset(0, .035),
+        duration: MotionSpecs.duration(context, MotionSpecs.standard),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 enum MotionActionState { idle, running, success, error }
 class ActionProgressButton extends StatefulWidget {
   const ActionProgressButton({super.key, required this.label, required this.action, this.onError});
