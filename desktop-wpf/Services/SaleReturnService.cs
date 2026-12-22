@@ -81,7 +81,7 @@ public sealed class SaleReturnService
    await using(var update=db.CreateCommand()){update.Transaction=(SqliteTransaction)tx;update.CommandText="UPDATE parties SET balance=balance-$amount WHERE id=$id;";update.Parameters.AddWithValue("$amount",refund);update.Parameters.AddWithValue("$id",customerId.Value);if(await update.ExecuteNonQueryAsync(ct)!=1)throw new InvalidOperationException("Customer Khata balance could not be adjusted.");}
    await using(var entry=db.CreateCommand()){entry.Transaction=(SqliteTransaction)tx;entry.CommandText="INSERT INTO khata_transactions(party_id,party_sync_id,sync_id,type,amount,note,date) VALUES($id,$partySync,$sync,'return_adjustment',$amount,$note,$date);";entry.Parameters.AddWithValue("$id",customerId.Value);entry.Parameters.AddWithValue("$partySync",(object?)partySync??DBNull.Value);entry.Parameters.AddWithValue("$sync",NewSyncId());entry.Parameters.AddWithValue("$amount",refund);entry.Parameters.AddWithValue("$note",$"Return #{returnId} against Bill #{saleId}");entry.Parameters.AddWithValue("$date",date);await entry.ExecuteNonQueryAsync(ct);}
   }
-  await tx.CommitAsync(ct);return new SaleReturnResult(returnId,refund,prepared.Count);
+  await tx.CommitAsync(ct);WindowsDriveSyncService.NotifyTransactionCommitted();return new SaleReturnResult(returnId,refund,prepared.Count);
  }
  static string NewSyncId()=>$"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}";
  static async Task<SqliteConnection> Open(string path,bool ro,CancellationToken ct){var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path,Mode=ro?SqliteOpenMode.ReadOnly:SqliteOpenMode.ReadWrite,Pooling=false}.ToString());await db.OpenAsync(ct);return db;}
