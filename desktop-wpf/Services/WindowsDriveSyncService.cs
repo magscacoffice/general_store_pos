@@ -60,6 +60,35 @@ public sealed class WindowsDriveSyncService
         return summary;
     }
 
+    /// <summary>Requests a sync after a committed business transaction.</summary>
+    public static event Action? TransactionCommitted;
+
+    public static void NotifyTransactionCommitted()
+    {
+        var handlers = TransactionCommitted;
+        if (handlers is null) return;
+        foreach (Action handler in handlers.GetInvocationList())
+        {
+            try { handler(); } catch { /* A UI notification must not undo a committed transaction. */ }
+        }
+    }
+
+    public async Task<bool> SyncAtStartupAsync(CancellationToken cancellationToken = default)
+    {
+        if (_access.CurrentSession?.Role != AccessRole.Admin || !IsEnabled || !HasSavedCredentials)
+        {
+            SetStatus("Drive startup sync unavailable for this session; local POS remains available offline.");
+            return false;
+        }
+        if (!NetworkInterface.GetIsNetworkAvailable())
+        {
+            SetStatus("Offline mode — local entries محفوظ رہیں گی; Drive reconnect par sync hogi.");
+            return false;
+        }
+        await SyncNowAsync(cancellationToken: cancellationToken);
+        return true;
+    }
+
     public async Task<DriveSyncSummary> SyncNowAsync(string? databasePath = null, CancellationToken cancellationToken = default)
     {
         _access.RequireAdmin();
@@ -142,7 +171,7 @@ public sealed class WindowsDriveSyncService
                     SetStatus($"Merging records from {validated.DeviceId}...");
                     var result = await _merge.MergeAsync(validated, validated.DeviceId, path,
                         applyMasterState: false, detectConflicts: true, cancellationToken,
-                        autoResolveConflictsKeepWindows: true);
+                        autoResolveConflictsKeepWindows: false);
                     imported++;
                     pendingConflicts += result.PendingConflicts;
                     if (result.SnapshotFullyAccepted)

@@ -18,10 +18,40 @@ class AuthGate extends StatefulWidget {
   State<AuthGate> createState() => _AuthGateState();
 }
 
-class _AuthGateState extends State<AuthGate> {
+class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   User? _lastUser;
   Future<Map<String, dynamic>?>? _membershipFuture;
   bool _membershipRevoked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // syncAllData drains the durable outbox before pulling cloud collections.
+    unawaited(() async {
+      try {
+        if (!DBHelper.drivePrimaryMode) {
+          await DBHelper.syncAllData(requireComplete: true);
+        }
+        await DriveSyncService.syncAtStartupIfConfigured();
+      } catch (error) {
+        DriveSyncService.lastError = error.toString();
+        DriveSyncService.status = 'Offline mode — pending changes محفوظ ہیں; reconnect par sync retry hogi.';
+        debugPrint('Resume sync deferred: $error');
+      }
+    }());
+  }
 
   DocumentReference<Map<String, dynamic>> _membershipRef(User user) =>
       FirebaseFirestore.instance
@@ -46,9 +76,21 @@ class _AuthGateState extends State<AuthGate> {
           .timeout(const Duration(seconds: 3));
       final cachedData = cached.data();
       if (_isAllowed(cachedData)) {
+        // Do not expose the cashier dashboard until the configured cloud
+        // provider has completed its startup refresh. A failed refresh keeps
+        // the local POS available, but clearly marks it as offline/stale.
+        try {
+          if (!DBHelper.drivePrimaryMode) {
+            await DBHelper.syncAllData(requireComplete: true);
+          }
+          await DriveSyncService.syncAtStartupIfConfigured();
+        } catch (error) {
+          DriveSyncService.lastError = error.toString();
+          DriveSyncService.status = 'Offline mode — startup sync failed; local entries محفوظ رہیں گی. Retry pending.';
+          debugPrint('Startup cloud sync deferred; continuing offline: $error');
+        }
         DBHelper.startAutoSync();
         DriveSyncService.startAutoSync();
-        unawaited(DBHelper.syncAllData());
         unawaited(_verifyMembershipOnline(user));
         return cachedData;
       }
@@ -61,9 +103,18 @@ class _AuthGateState extends State<AuthGate> {
         .timeout(const Duration(seconds: 8));
     final serverData = serverSnapshot.data();
     if (_isAllowed(serverData)) {
+      try {
+        if (!DBHelper.drivePrimaryMode) {
+          await DBHelper.syncAllData(requireComplete: true);
+        }
+        await DriveSyncService.syncAtStartupIfConfigured();
+      } catch (error) {
+        DriveSyncService.lastError = error.toString();
+        DriveSyncService.status = 'Offline mode — startup sync failed; local entries محفوظ رہیں گی. Retry pending.';
+        debugPrint('Startup cloud sync deferred; continuing offline: $error');
+      }
       DBHelper.startAutoSync();
       DriveSyncService.startAutoSync();
-      unawaited(DBHelper.syncAllData());
       return serverData;
     }
     return serverData;

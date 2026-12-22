@@ -41,6 +41,7 @@ class DriveSyncService {
   static Timer? _pollTimer;
   static GoogleSignInAccount? _androidAccount;
   static bool _syncing = false;
+  static bool _syncAgain = false;
   static bool _disconnecting = false;
   static bool _connecting = false;
   static Completer<void>? _connectionCompletion;
@@ -51,8 +52,9 @@ class DriveSyncService {
   static String status = 'Cloud sync not connected';
   static String? connectedAccountEmail;
 
-  static Future<void> initialize() {
-    return _initialization ??= _initialize();
+  static Future<void> initialize() async {
+    await (_initialization ??= _initialize());
+    DBHelper.driveSyncCallback = syncNow;
   }
 
   static Future<void> _initialize() async {
@@ -571,7 +573,18 @@ class DriveSyncService {
   }
 
   static Future<void> syncNow() async {
-    if (_disconnecting || _syncing) return;
+    if (_disconnecting) return;
+    // Coalesce concurrent startup, transaction and timer requests. A caller
+    // must not mistake an in-flight sync for a completed cloud refresh.
+    if (_syncing) {
+      // A write may have committed after the active snapshot was exported.
+      // Request one follow-up pass so that write is not stranded until the timer.
+      _syncAgain = true;
+      final active = _syncCompletion;
+      if (active != null) await active.future;
+      if (lastError != null) throw StateError(lastError!);
+      return;
+    }
     try {
       final token = await _accessToken(prompt: false);
       final accountEmail = await _verifiedGoogleEmail(token);
@@ -582,6 +595,29 @@ class DriveSyncService {
       status = 'Sync needs attention';
       rethrow;
     }
+  }
+
+  /// Completes the initial cloud refresh when Drive is already paired.
+  /// Returns false when the device is offline; callers may continue in
+  /// explicitly offline/local mode without treating stale data as synced.
+  static Future<bool> syncAtStartupIfConfigured() async {
+    if (await _secureStorage.read(key: 'drive_sync_enabled') != 'true') {
+      return true;
+    }
+    final connectivity = await Connectivity().checkConnectivity();
+    if (!connectivity.any((result) => result != ConnectivityResult.none)) {
+      status = 'Offline mode — local entries محفوظ رہیں گی; Drive sync reconnect par retry hogi.';
+      return false;
+    }
+    await syncNow();
+    // Android is not current until Windows has processed this exact device
+    // snapshot and the approved master has been applied locally.
+    if (status.contains('review is pending') ||
+        status.contains('Waiting for Windows master sync')) {
+      status = 'Offline/local mode — Windows master approval pending; local data was not overwritten.';
+      return false;
+    }
+    return true;
   }
 
   static Future<String> _createWindowsPreMergeBackup(String sourceDeviceId) async {
@@ -622,7 +658,11 @@ class DriveSyncService {
 
   static Future<void> _runSync(String token) async {
     if (_disconnecting) throw StateError('Google Drive disconnect is already in progress.');
-    if (_syncing) return;
+    if (_syncing) {
+      _syncAgain = true;
+      await _syncCompletion?.future;
+      return;
+    }
     _syncing = true;
     final completion = Completer<void>();
     _syncCompletion = completion;
@@ -760,6 +800,17 @@ class DriveSyncService {
       _syncing = false;
       if (identical(_syncCompletion, completion)) _syncCompletion = null;
       if (!completion.isCompleted) completion.complete();
+      final runAgain = _syncAgain;
+      _syncAgain = false;
+      if (runAgain && !_disconnecting) {
+        unawaited(Future<void>.microtask(() async {
+          try {
+            await syncNow();
+          } catch (error) {
+            debugPrint('Follow-up Drive sync deferred: $error');
+          }
+        }));
+      }
     }
   }
 

@@ -157,6 +157,7 @@ public sealed class KhataService
                 await entry.ExecuteNonQueryAsync(ct);
             }
             tx.Commit();
+            WindowsDriveSyncService.NotifyTransactionCommitted();
         }catch{tx.Rollback();throw;}
     }
 
