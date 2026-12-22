@@ -651,7 +651,11 @@ class DriveSyncService {
 
   static Future<void> _runSync(String token) async {
     if (_disconnecting) throw StateError('Google Drive disconnect is already in progress.');
-    if (_syncing) return;
+    if (_syncing) {
+      _syncAgain = true;
+      await _syncCompletion?.future;
+      return;
+    }
     _syncing = true;
     final completion = Completer<void>();
     _syncCompletion = completion;
