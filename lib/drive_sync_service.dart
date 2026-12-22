@@ -571,7 +571,15 @@ class DriveSyncService {
   }
 
   static Future<void> syncNow() async {
-    if (_disconnecting || _syncing) return;
+    if (_disconnecting) return;
+    // Coalesce concurrent startup, transaction and timer requests. A caller
+    // must not mistake an in-flight sync for a completed cloud refresh.
+    if (_syncing) {
+      final active = _syncCompletion;
+      if (active != null) await active.future;
+      if (lastError != null) throw StateError(lastError!);
+      return;
+    }
     try {
       final token = await _accessToken(prompt: false);
       final accountEmail = await _verifiedGoogleEmail(token);
@@ -582,6 +590,22 @@ class DriveSyncService {
       status = 'Sync needs attention';
       rethrow;
     }
+  }
+
+  /// Completes the initial cloud refresh when Drive is already paired.
+  /// Returns false when the device is offline; callers may continue in
+  /// explicitly offline/local mode without treating stale data as synced.
+  static Future<bool> syncAtStartupIfConfigured() async {
+    if (await _secureStorage.read(key: 'drive_sync_enabled') != 'true') {
+      return true;
+    }
+    final connectivity = await Connectivity().checkConnectivity();
+    if (!connectivity.any((result) => result != ConnectivityResult.none)) {
+      status = 'Offline mode — local entries محفوظ رہیں گی; Drive sync reconnect par retry hogi.';
+      return false;
+    }
+    await syncNow();
+    return true;
   }
 
   static Future<String> _createWindowsPreMergeBackup(String sourceDeviceId) async {
