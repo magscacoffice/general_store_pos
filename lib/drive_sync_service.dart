@@ -51,8 +51,9 @@ class DriveSyncService {
   static String status = 'Cloud sync not connected';
   static String? connectedAccountEmail;
 
-  static Future<void> initialize() {
-    return _initialization ??= _initialize();
+  static Future<void> initialize() async {
+    await (_initialization ??= _initialize());
+    DBHelper.driveSyncCallback = syncNow;
   }
 
   static Future<void> _initialize() async {
