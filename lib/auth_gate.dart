@@ -46,9 +46,21 @@ class _AuthGateState extends State<AuthGate> {
           .timeout(const Duration(seconds: 3));
       final cachedData = cached.data();
       if (_isAllowed(cachedData)) {
+        // Do not expose the cashier dashboard until the configured cloud
+        // provider has completed its startup refresh. A failed refresh keeps
+        // the local POS available, but clearly marks it as offline/stale.
+        try {
+          if (!DBHelper.drivePrimaryMode) {
+            await DBHelper.syncAllData(requireComplete: true);
+          }
+          await DriveSyncService.syncAtStartupIfConfigured();
+        } catch (error) {
+          DriveSyncService.lastError = error.toString();
+          DriveSyncService.status = 'Offline mode — startup sync failed; local entries محفوظ رہیں گی. Retry pending.';
+          debugPrint('Startup cloud sync deferred; continuing offline: $error');
+        }
         DBHelper.startAutoSync();
         DriveSyncService.startAutoSync();
-        unawaited(DBHelper.syncAllData());
         unawaited(_verifyMembershipOnline(user));
         return cachedData;
       }
@@ -61,9 +73,18 @@ class _AuthGateState extends State<AuthGate> {
         .timeout(const Duration(seconds: 8));
     final serverData = serverSnapshot.data();
     if (_isAllowed(serverData)) {
+      try {
+        if (!DBHelper.drivePrimaryMode) {
+          await DBHelper.syncAllData(requireComplete: true);
+        }
+        await DriveSyncService.syncAtStartupIfConfigured();
+      } catch (error) {
+        DriveSyncService.lastError = error.toString();
+        DriveSyncService.status = 'Offline mode — startup sync failed; local entries محفوظ رہیں گی. Retry pending.';
+        debugPrint('Startup cloud sync deferred; continuing offline: $error');
+      }
       DBHelper.startAutoSync();
       DriveSyncService.startAutoSync();
-      unawaited(DBHelper.syncAllData());
       return serverData;
     }
     return serverData;
