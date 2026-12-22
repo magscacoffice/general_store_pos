@@ -41,6 +41,7 @@ class DriveSyncService {
   static Timer? _pollTimer;
   static GoogleSignInAccount? _androidAccount;
   static bool _syncing = false;
+  static bool _syncAgain = false;
   static bool _disconnecting = false;
   static bool _connecting = false;
   static Completer<void>? _connectionCompletion;
@@ -576,6 +577,9 @@ class DriveSyncService {
     // Coalesce concurrent startup, transaction and timer requests. A caller
     // must not mistake an in-flight sync for a completed cloud refresh.
     if (_syncing) {
+      // A write may have committed after the active snapshot was exported.
+      // Request one follow-up pass so that write is not stranded until the timer.
+      _syncAgain = true;
       final active = _syncCompletion;
       if (active != null) await active.future;
       if (lastError != null) throw StateError(lastError!);
@@ -785,6 +789,17 @@ class DriveSyncService {
       _syncing = false;
       if (identical(_syncCompletion, completion)) _syncCompletion = null;
       if (!completion.isCompleted) completion.complete();
+      final runAgain = _syncAgain;
+      _syncAgain = false;
+      if (runAgain && !_disconnecting) {
+        unawaited(Future<void>.microtask(() async {
+          try {
+            await syncNow();
+          } catch (error) {
+            debugPrint('Follow-up Drive sync deferred: $error');
+          }
+        }));
+      }
     }
   }
 
