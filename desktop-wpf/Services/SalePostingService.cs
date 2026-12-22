@@ -224,6 +224,7 @@ public sealed class SalePostingService
                 }
 
                 transaction.Commit();
+                WindowsDriveSyncService.NotifyTransactionCommitted();
                 return new SalePostingResult(id, subtotal, discount, finalAmount, receivedAmount,
                     customerId is null ? 0 : finalAmount - receivedAmount, paymentType, saleDate);
             }
@@ -517,6 +518,7 @@ public sealed class SalePostingService
                 await balance.ExecuteNonQueryAsync(cancellationToken);
             }
             transaction.Commit();
+            WindowsDriveSyncService.NotifyTransactionCommitted();
             return new SalePostingResult(saleId, subtotal, discount, finalAmount, received, due, paymentType, oldDate);
         }
         catch { transaction.Rollback(); throw; }
