@@ -610,6 +610,13 @@ class DriveSyncService {
       return false;
     }
     await syncNow();
+    // Android is not current until Windows has processed this exact device
+    // snapshot and the approved master has been applied locally.
+    if (status.contains('review is pending') ||
+        status.contains('Waiting for Windows master sync')) {
+      status = 'Offline/local mode — Windows master approval pending; local data was not overwritten.';
+      return false;
+    }
     return true;
   }
 
