@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private readonly PendingBillService _pendingBills;
     private readonly DispatcherTimer _searchTimer;
     private readonly DispatcherTimer _pendingSaveTimer;
+    private readonly DispatcherTimer _driveTransactionSyncTimer;
     private CancellationTokenSource? _searchCts;
     private string _activeBillId = Guid.NewGuid().ToString("N");
     private bool _suppressPersistence;
@@ -44,10 +45,21 @@ public partial class MainWindow : Window
         _sales = new SalePostingService(access);
         _driveSync = new WindowsDriveSyncService(access);
         _driveSync.StatusChanged += DriveSync_StatusChanged;
+        WindowsDriveSyncService.TransactionCommitted += DriveSync_TransactionCommitted;
+        _driveTransactionSyncTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _driveTransactionSyncTimer.Tick += async (_, _) =>
+        {
+            _driveTransactionSyncTimer.Stop();
+            if (_session.Role != AccessRole.Admin || !IsLoaded) return;
+            try { await _driveSync.SyncNowAsync(); }
+            catch (Exception ex) { SearchStatusText.Text = "Saved locally; Drive sync will retry: " + ex.Message; }
+        };
         _driveSync.StartAutoSync();
         Closed += (_, _) =>
         {
             _driveSync.StopAutoSync();
+            _driveTransactionSyncTimer.Stop();
+            WindowsDriveSyncService.TransactionCommitted -= DriveSync_TransactionCommitted;
             _driveSync.StatusChanged -= DriveSync_StatusChanged;
         };
         InitializeComponent();
@@ -111,6 +123,17 @@ public partial class MainWindow : Window
     {
         try
         {
+            // A connected Admin device refreshes/merges cloud state before
+            // loading stock, customers or pending bills into the cashier UI.
+            // If Drive is unavailable, continue with the local SQLite database.
+            if (_session.Role == AccessRole.Admin)
+            {
+                try { await _driveSync.SyncAtStartupAsync(); }
+                catch (Exception ex)
+                {
+                    SearchStatusText.Text = "Offline mode — startup Drive sync failed; local data remains available. " + ex.Message;
+                }
+            }
             await _products.VerifyDatabaseAsync();
             DatabaseStatusText.Text = "Existing SQLite v18 verified";
             DatabaseStatusText.Foreground = Brushes.SeaGreen;
@@ -149,6 +172,18 @@ public partial class MainWindow : Window
         _ = CheckForUpdatesOnStartupAsync();
     }
 
+
+    private void DriveSync_TransactionCommitted()
+    {
+        if (_session.Role != AccessRole.Admin) return;
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.InvokeAsync(() => _driveTransactionSyncTimer.Start());
+            return;
+        }
+        _driveTransactionSyncTimer.Stop();
+        _driveTransactionSyncTimer.Start();
+    }
 
     private void DriveSync_StatusChanged()
     {
