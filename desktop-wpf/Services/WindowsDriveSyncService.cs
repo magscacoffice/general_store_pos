@@ -142,7 +142,7 @@ public sealed class WindowsDriveSyncService
                     SetStatus($"Merging records from {validated.DeviceId}...");
                     var result = await _merge.MergeAsync(validated, validated.DeviceId, path,
                         applyMasterState: false, detectConflicts: true, cancellationToken,
-                        autoResolveConflictsKeepWindows: true);
+                        autoResolveConflictsKeepWindows: false);
                     imported++;
                     pendingConflicts += result.PendingConflicts;
                     if (result.SnapshotFullyAccepted)
