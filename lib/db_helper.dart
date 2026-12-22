@@ -52,7 +52,7 @@ class DBHelper {
       }));
       return;
     }
-    _requestSyncAfterCommit();
+    unawaited(syncPendingChanges());
   }
 
   static void startAutoSync() {
