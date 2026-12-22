@@ -413,3 +413,25 @@ Scope: implement the nine owner-requested Android Flutter + native Windows WPF s
 - [ ] Add regression tests for startup online success/failure/offline mode, queued offline transactions, repeated delivery/idempotency for all four transaction types, resume-before-pull ordering, stock/Khata ledger reconciliation, and Admin-only single-record conflict resolution.
 - [ ] Run Android format/analyzer/tests and WPF Release build/all tests. Then perform two-device Google Drive round-trip and offline/online acceptance on disposable schema-v18 databases before proposing merge to main.
 - [ ] This branch is not production-complete. No APK, Windows ZIP, installer, or release artifact has been generated.
+
+
+## Cross-device sync implementation progress — 2026-12-22 (follow-up)
+
+Implemented on `codex/offline-first-cross-device-sync` after the initial audit:
+
+- [x] **Android startup gate:** AuthGate now awaits the configured provider refresh before showing the dashboard. When online sync fails or the device is offline, the local POS remains available and the Drive status is explicitly marked as offline/sync-needs-attention rather than claiming a fresh sync.
+- [x] **Android in-flight sync coalescing:** concurrent startup, resume, periodic and transaction sync requests wait for the active sync to finish instead of returning early and being mistaken for a completed refresh.
+- [x] **Android post-commit trigger:** DBHelper now routes every existing committed-write sync request to Google Drive snapshot sync in Drive-primary mode, or the existing durable Firebase sync queue in Firebase mode. Failed cloud sync leaves the local SQLite transaction intact and logs the retry-needed condition.
+- [x] **Android resume refresh:** app resume drains the existing Firebase outbox before pulling cloud collections, or runs the Drive snapshot flow in Drive-primary mode.
+- [x] **Windows startup gate:** an Admin session with saved Drive credentials and network availability completes Drive sync before loading the product/customer/pending-bill workspace. If not available, Windows continues using local SQLite in offline mode.
+- [x] **Windows post-commit trigger:** successful sale, purchase, supplier-invoice, sale-return and Khata receipt commits signal the MainWindow. Admin sessions coalesce these requests with a short debounce and run the existing serialized Drive sync; transaction commits are not rolled back if cloud sync later fails.
+- [x] **Conflict and backup safety:** retain the previous safety changes: unresolved record conflicts are not auto-resolved as Keep Windows, and each imported Windows device snapshot passes the verified pre-merge backup gate.
+
+Remaining work (not marked complete):
+
+- [ ] **Ledger reconciliation:** stock and party balances are still maintained as transactionally updated cached columns. Before switching to ledger-derived balances, implement and test an opening-balance/legacy migration strategy (including supplier invoices, receipts, returns, manual adjustments and existing data without complete ledger rows). Replacing balances with a naive SUM would corrupt legacy accounts; do not do that.
+- [ ] **Complete unique-ID audit:** validate all legacy and edge transaction paths, including recalled/edited sales, supplier invoice batches and import idempotency, with tests that replay the same remote record more than once.
+- [ ] **Regression tests:** add/execute Android tests for startup online/offline/failure, callback dispatch in Drive-primary and Firebase modes, resume ordering, and repeated delivery; add/execute WPF tests for startup gating, debounced commit signals, conflict review and verified backup.
+- [ ] **Build and live acceptance:** run `flutter analyze`, Flutter tests, WPF Release build/tests, then test Android↔Windows online/offline round-trips on disposable schema-v18 database copies with the actual connected Google account. These actions have not yet been run or verified.
+
+No database schema version or Drive snapshot envelope was changed. No APK, Windows ZIP, installer or release artifact was generated.
