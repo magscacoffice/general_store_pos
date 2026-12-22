@@ -33,7 +33,7 @@ public sealed class PurchaseService
    INSERT INTO purchases(product_id,product_name,barcode,quantity,unit_cost,total_cost,supplier_id,supplier_sync_id,sync_id,date,unit_label,base_unit)
    VALUES($product,$name,$barcode,$qty,$cost,$total,NULL,NULL,$sync,$date,$unit,$unit);
    SELECT last_insert_rowid();
-   """;insert.Parameters.AddWithValue("$product",productId);insert.Parameters.AddWithValue("$name",name);insert.Parameters.AddWithValue("$barcode",barcode);insert.Parameters.AddWithValue("$qty",quantity);insert.Parameters.AddWithValue("$cost",unitCost);insert.Parameters.AddWithValue("$total",quantity*unitCost);insert.Parameters.AddWithValue("$sync",$"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}");insert.Parameters.AddWithValue("$date",DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss",System.Globalization.CultureInfo.InvariantCulture));insert.Parameters.AddWithValue("$unit",unit);var value=await insert.ExecuteScalarAsync(ct);var id=Convert.ToInt32(value,System.Globalization.CultureInfo.InvariantCulture);await tx.CommitAsync(ct);return id;}
+   """;insert.Parameters.AddWithValue("$product",productId);insert.Parameters.AddWithValue("$name",name);insert.Parameters.AddWithValue("$barcode",barcode);insert.Parameters.AddWithValue("$qty",quantity);insert.Parameters.AddWithValue("$cost",unitCost);insert.Parameters.AddWithValue("$total",quantity*unitCost);insert.Parameters.AddWithValue("$sync",$"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}");insert.Parameters.AddWithValue("$date",DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss",System.Globalization.CultureInfo.InvariantCulture));insert.Parameters.AddWithValue("$unit",unit);var value=await insert.ExecuteScalarAsync(ct);var id=Convert.ToInt32(value,System.Globalization.CultureInfo.InvariantCulture);await tx.CommitAsync(ct);WindowsDriveSyncService.NotifyTransactionCommitted();return id;}
  }
 
  public Task<string> RecordInvoiceAsync(PurchaseInvoiceRequest request,CancellationToken ct=default) =>
@@ -185,6 +185,7 @@ public sealed class PurchaseService
    await InsertSupplierLedgerAsync(db,transaction,request.SupplierId,supplierSyncId,"supplier_payment",request.PaidAmount,
     $"Payment against supplier invoice {invoiceNumber}",now,ct);
   await tx.CommitAsync(ct);
+  WindowsDriveSyncService.NotifyTransactionCommitted();
   return groupId;
  }
 
