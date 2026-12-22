@@ -17,6 +17,8 @@ class DBHelper {
   // Android switches to Drive-only business-data sync after the first safe
   // Firebase round-trip and a successful initial Drive upload.
   static bool drivePrimaryMode = false;
+  /// Installed by DriveSyncService after secure storage/auth initialization.
+  static Future<void> Function()? driveSyncCallback;
   // Test-only override used to open two isolated SQLite databases in sync tests.
   static String? databasePathOverrideForTests;
   // Once Google Drive is paired, pause Android Firestore data sync so two cloud
@@ -36,6 +38,22 @@ class DBHelper {
   static bool _syncPendingAgain = false;
   static bool _syncAllAgain = false;
   static Completer<void>? _syncAllCompleter;
+
+  /// Flushes the durable SQLite outbox after a committed business write.
+  /// Drive-primary devices upload a fresh snapshot; legacy Firebase mode
+  /// continues to drain its existing per-record sync queue.
+  static void _requestSyncAfterCommit() {
+    if (localOnlyMode) return;
+    if (drivePrimaryMode) {
+      final callback = driveSyncCallback;
+      if (callback == null) return;
+      unawaited(callback().catchError((Object error) {
+        developer.log('Drive sync deferred; local transaction is safe', name: 'DBHelper', error: error);
+      }));
+      return;
+    }
+    _requestSyncAfterCommit();
+  }
 
   static void startAutoSync() {
     if (localOnlyMode || drivePrimaryMode || _connectivitySubscription != null) return;
@@ -2462,7 +2480,7 @@ class DBHelper {
       );
       return inserted;
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return result;
   }
 
@@ -2487,7 +2505,7 @@ class DBHelper {
       await _queueSync(txn, collection: 'products', documentId: newBarcode, payload: product);
       return updated;
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return result;
   }
 
@@ -2518,7 +2536,7 @@ class DBHelper {
       await _queueSync(txn, collection: 'products', documentId: barcode, payload: {'barcode': barcode, '_deleted': true});
       return txn.delete('products', where: 'id = ?', whereArgs: [id]);
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return deleted;
   }
 
@@ -2748,7 +2766,7 @@ class DBHelper {
       return id;
     });
 
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return saleId;
   }
 
@@ -2891,7 +2909,7 @@ class DBHelper {
         if (updatedParty.isNotEmpty) await _queueRow(txn, 'parties', Map<String, dynamic>.from(updatedParty.first));
       }
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
   }
   // Sales Operations + Firebase Sync
 
@@ -2909,7 +2927,7 @@ class DBHelper {
       await _queueRow(txn, 'sales', data, remove: ['customer_id']);
       return id;
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return result;
   }
 
@@ -3082,7 +3100,7 @@ class DBHelper {
       }
       return id;
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return returnId;
   }
 
@@ -3112,7 +3130,7 @@ class DBHelper {
       await _queueRow(txn, 'parties', data);
       return id;
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return result;
   }
 
@@ -3139,7 +3157,7 @@ class DBHelper {
       final updated = await txn.query('parties', where: 'id = ?', whereArgs: [id], limit: 1);
       if (updated.isNotEmpty) await _queueRow(txn, 'parties', Map<String, dynamic>.from(updated.first));
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
   }
 
   static Future<List<Map<String, dynamic>>> getParties(String type) async {
@@ -3303,7 +3321,7 @@ class DBHelper {
         await _queueRow(txn, 'reminders', reminder);
       });
     }
-    if (results.isNotEmpty) unawaited(syncPendingChanges());
+    if (results.isNotEmpty) _requestSyncAfterCommit();
     return results;
   }
 
@@ -3342,7 +3360,7 @@ class DBHelper {
       }
       return txn.delete('parties', where: 'id = ?', whereArgs: [id]);
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return deleted;
   }
 
@@ -3357,7 +3375,7 @@ class DBHelper {
       final rows = await txn.query('parties', where: 'id = ?', whereArgs: [id], limit: 1);
       if (rows.isNotEmpty) await _queueRow(txn, 'parties', Map<String, dynamic>.from(rows.first));
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
   }
 
   // Expense Operations
@@ -3370,7 +3388,7 @@ class DBHelper {
       await _queueRow(txn, 'expenses', data);
       return inserted;
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return id;
   }
 
@@ -3450,7 +3468,7 @@ class DBHelper {
       await _queueRow(txn, 'purchases', purchase, remove: ['product_id', 'supplier_id']);
       return id;
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return purchaseId;
   }
 
@@ -3699,7 +3717,7 @@ class DBHelper {
         await _queueRow(txn, 'parties', Map<String, dynamic>.from(updatedSupplier.first));
       }
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return invoiceGroupId;
   }
 
@@ -3752,7 +3770,7 @@ class DBHelper {
       final updatedParty = await txn.query('parties', where: 'id = ?', whereArgs: [partyId], limit: 1);
       if (updatedParty.isNotEmpty) await _queueRow(txn, 'parties', Map<String, dynamic>.from(updatedParty.first));
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
   }
 
   static Future<List<Map<String, dynamic>>> getKhataTransactions(
@@ -3848,7 +3866,7 @@ class DBHelper {
       await _queueRow(txn, 'reminders', data);
       return inserted;
     });
-    unawaited(syncPendingChanges());
+    _requestSyncAfterCommit();
     return id;
   }
 
